@@ -480,6 +480,15 @@ async function parseCsv(
       `الملف يحتوي على علامة اقتباس غير مغلقة قرب السطر ${quoteError.row != null ? quoteError.row + 2 : "؟"}. صحّح الملف ثم أعد الرفع.`,
     );
   }
+  const rowsWithExtraFields = res.data.filter((record) => {
+    const extraFields = record["__parsed_extra"];
+    return Array.isArray(extraFields) && extraFields.length > 0;
+  }).length;
+  if (rowsWithExtraFields > 0) {
+    throw new Error(
+      `${rowsWithExtraFields} صف يحتوي حقولاً زائدة لا يقابلها عمود. لم يُستورد الملف لتجنب فقدان البيانات؛ أضف أسماء الأعمدة الناقصة أو صحّح الصفوف ثم أعد الرفع.`,
+    );
+  }
   const mismatchRows = res.errors.filter((e) => e.type === "FieldMismatch").length;
 
   const headers = uniqueHeaders(res.meta.fields ?? []);
