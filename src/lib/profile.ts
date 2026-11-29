@@ -64,6 +64,7 @@ async function profileNumeric(table: string, column: string): Promise<NumericPro
     { limit: 1 },
   );
   if (!stats) return null;
+  if (stats["mn"] == null || stats["mx"] == null) return null;
   const mn = num(stats["mn"]);
   const mx = num(stats["mx"]);
   const buckets = 8;
