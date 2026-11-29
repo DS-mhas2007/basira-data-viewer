@@ -6,6 +6,7 @@
  */
 import type { AsyncDuckDB, AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import type { ParsedSheet, Row } from "./parse-file";
+import { stringifyMixedColumns } from "./mixed-columns";
 import { ensureLimit, scanSql } from "./sql-tokenize";
 import { convertCell } from "./arrow-values";
 import { computeDatasetContentFingerprint } from "@/lib/dataset-content-fingerprint";
@@ -347,7 +348,7 @@ class DuckDBService {
     const db = this.db!;
 
     const path = `${alias}-${Date.now()}.json`;
-    await db.registerFileText(path, JSON.stringify(sheet.rows));
+    await db.registerFileText(path, JSON.stringify(stringifyMixedColumns(sheet.columns, sheet.rows)));
     this.registeredFiles.push(path);
     const staging = `${alias}__raw`;
     const targetTable = this.sourceTableName(alias);
@@ -371,7 +372,8 @@ class DuckDBService {
         `CREATE TABLE ${quoteIdent(targetTable)} AS SELECT ${projection.join(", ")} FROM ${quoteIdent(staging)}`,
       );
       await conn.query(`DROP TABLE IF EXISTS ${quoteIdent(staging)}`);
-    } catch {
+    } catch (primaryError) {
+      console.warn("registerSheet: primary load failed, trying fallback", primaryError);
       await conn.query(`DROP TABLE IF EXISTS ${quoteIdent(staging)}`).catch(() => undefined);
       await conn.query(`DROP TABLE IF EXISTS ${quoteIdent(targetTable)}`).catch(() => undefined);
       await conn
