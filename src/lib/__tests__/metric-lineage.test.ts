@@ -102,6 +102,41 @@ describe("buildMetricLineage", () => {
     ]);
   });
 
+  it("withholds lexical dependencies when joined-column scope is ambiguous", () => {
+    const active: LineageSchema = {
+      table: "dataset",
+      columns: [
+        { name: "customer_id", type: "INTEGER" },
+        { name: "order_total", type: "DECIMAL" },
+      ],
+    };
+    const registered: LineageSchema[] = [
+      {
+        table: "customers_physical",
+        columns: [
+          { name: "customer_id", type: "INTEGER" },
+          { name: "customer_name", type: "VARCHAR" },
+        ],
+      },
+    ];
+    const lineage = buildMetricLineage(
+      "SELECT customer_id FROM dataset d JOIN customers_physical c ON d.customer_id = c.customer_id",
+      active,
+      [],
+      undefined,
+      registered,
+    );
+
+    expect(lineage.status).toBe("partial");
+    expect(lineage.confidence).toBe("low");
+    expect(lineage.sourceColumns).toEqual([]);
+    expect(lineage.sourceReferences).toEqual([]);
+    expect(lineage.outputColumns[0]?.sourceColumns).toEqual([]);
+    expect(
+      lineage.warnings.some((warning) => warning.includes("أُخفيت الاعتماديات التقريبية")),
+    ).toBe(true);
+  });
+
   it("keeps filter-only JOIN dependencies tied to their actual registered relations", () => {
     const active: LineageSchema = {
       table: "dataset",
