@@ -215,7 +215,7 @@ export function EChartsView({
   const chartEl = (
     <div
       ref={hostRef}
-      className={zoomable ? "h-full w-full" : className}
+      className="h-full w-full"
       role="img"
       aria-label={description}
       aria-busy={!drawn}
@@ -223,37 +223,39 @@ export function EChartsView({
       data-skeleton={drawn || pdfExport ? undefined : skeletonKind}
     />
   );
-  if (!zoomable) return chartEl;
-
   const btn =
     "rounded-md border border-white/10 bg-black/20 px-2 py-0.5 text-[11px] text-muted-foreground hover:text-foreground focus-visible:outline focus-visible:outline-2";
   return (
     <div
       className={`${className} relative`}
-      tabIndex={0}
-      onKeyDown={onKeyDown}
-      aria-keyshortcuts="+ - ArrowLeft ArrowRight 0"
-      aria-label={`${description} — اضغط + و − للتكبير والأسهم للتنقل و 0 لإعادة الضبط`}
+      tabIndex={zoomable ? 0 : undefined}
+      onKeyDown={zoomable ? onKeyDown : undefined}
+      aria-keyshortcuts={zoomable ? "+ - ArrowLeft ArrowRight 0" : undefined}
+      aria-label={
+        zoomable ? `${description} — اضغط + و − للتكبير والأسهم للتنقل و 0 لإعادة الضبط` : undefined
+      }
     >
       {chartEl}
-      <div className="absolute start-1 top-0 flex items-center gap-1" dir="rtl">
-        {zoomed && (
-          <span className="text-[11px] text-muted-foreground" role="status" aria-live="polite">
-            عرض جزئي {Math.round(zoom.end - zoom.start)}٪ من البيانات
-          </span>
-        )}
-        <button type="button" className={btn} onClick={() => applyZoom("in")} aria-label="تكبير">
-          +
-        </button>
-        <button type="button" className={btn} onClick={() => applyZoom("out")} aria-label="تصغير">
-          −
-        </button>
-        {zoomed && (
-          <button type="button" className={btn} onClick={() => applyZoom("reset")}>
-            إعادة الضبط
+      {zoomable && (
+        <div className="absolute start-1 top-0 flex items-center gap-1" dir="rtl">
+          {zoomed && (
+            <span className="text-[11px] text-muted-foreground" role="status" aria-live="polite">
+              عرض جزئي {Math.round(zoom.end - zoom.start)}٪ من البيانات
+            </span>
+          )}
+          <button type="button" className={btn} onClick={() => applyZoom("in")} aria-label="تكبير">
+            +
           </button>
-        )}
-      </div>
+          <button type="button" className={btn} onClick={() => applyZoom("out")} aria-label="تصغير">
+            −
+          </button>
+          {zoomed && (
+            <button type="button" className={btn} onClick={() => applyZoom("reset")}>
+              إعادة الضبط
+            </button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
