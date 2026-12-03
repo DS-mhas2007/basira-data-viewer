@@ -24,6 +24,7 @@ import type { HealthReport } from "@/lib/data-health";
 import { addDateCastQuality, buildWarnings, countBaseRows, extractFilters, getSourceColumnQuality, pickHighlights } from "@/lib/evidence";
 import {
   buildSql,
+  kindFieldProblem,
   CHART_ROW_CAP,
   detectDateFormat,
   isTemporalColumn,
@@ -758,9 +759,11 @@ export async function execRunSql(input: {
 
 export async function execAddChart(input: {
   title: string;
-  kind: "bar" | "line" | "area" | "pie";
+  kind: ChartConfig["kind"];
   x: string;
   y: string;
+  series?: string | undefined;
+  y2?: string | undefined;
   agg: "SUM" | "AVG" | "COUNT" | "MAX" | "MIN";
   bucket?: "auto" | "day" | "week" | "month" | "year" | "none";
 }): Promise<ToolOutput> {
@@ -782,6 +785,20 @@ export async function execAddChart(input: {
     };
   }
 
+  for (const extra of [input.series, input.y2]) {
+    if (extra && !names.includes(extra)) {
+      return { ok: false, message_ar: `العمود «${extra}» غير موجود في الملف.` };
+    }
+  }
+  if ((input.kind === "stacked" || input.kind === "heatmap") && !input.series) {
+    return { ok: false, message_ar: "هذا النوع يحتاج عمود تقسيم السلاسل (series). حدّده ثم أعد المحاولة." };
+  }
+  if (input.kind === "combo" && !input.y2) {
+    return { ok: false, message_ar: "الرسم المركّب يحتاج مقياساً ثانياً (y2) رقمياً." };
+  }
+  const fieldProblem = kindFieldProblem(table, input);
+  if (fieldProblem) return { ok: false, message_ar: fieldProblem };
+
   const yType = table.schema.find((c) => c.name === input.y)?.type ?? "";
   if (input.agg !== "COUNT" && !isNumericType(yType)) {
     return {
@@ -798,6 +815,8 @@ export async function execAddChart(input: {
     y: input.y,
     agg: input.agg,
     title: input.title,
+    ...(input.series ? { series: input.series } : {}),
+    ...(input.y2 ? { y2: input.y2 } : {}),
   };
 
   // تواريخ مخزنة كنص: نكتشف الصيغة من عينة قيم بدل أن يخمّن النموذج.

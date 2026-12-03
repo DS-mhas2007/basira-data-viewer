@@ -33,9 +33,31 @@ export function cleanApprovalMessage(input: {
 
 export const AddChartInput = z.object({
   title: z.string(),
-  kind: z.enum(["bar", "line", "area", "pie"]),
-  x: z.string().describe("عمود التصنيف"),
+  kind: z
+    .enum([
+      "bar",
+      "horizontalBar",
+      "stacked",
+      "line",
+      "area",
+      "pie",
+      "combo",
+      "funnel",
+      "waterfall",
+      "treemap",
+      "radar",
+      "histogram",
+      "boxplot",
+      "scatter",
+      "heatmap",
+    ])
+    .describe(
+      "نوع الرسم. scatter: عمودان رقميان في x وy (علاقة بين متغيرين). histogram: توزيع عمود رقمي في y. boxplot: x فئة وy رقمي. stacked وheatmap: يلزم series. combo: يلزم y2. funnel/treemap/radar: قيم غير سالبة.",
+    ),
+  x: z.string().describe("عمود التصنيف (أو العمود الرقمي الأفقي في scatter)"),
   y: z.string().describe("عمود القيمة"),
+  series: z.string().optional().describe("عمود تقسيم السلاسل (لـ stacked وheatmap، وخطوط متعددة في line/area)"),
+  y2: z.string().optional().describe("مقياس ثانٍ يُرسم خطاً على محور ثانوي (لـ combo)"),
   agg: z.enum(["SUM", "AVG", "COUNT", "MAX", "MIN"]),
   bucket: z
     .enum(["auto", "day", "week", "month", "year", "none"])
@@ -117,7 +139,7 @@ ${cols}
    - إذا كان السؤال غامضاً بما يغيّر معنى الحساب، اطلب توضيحاً بدلاً من تخمين تعريف المقياس.
    - لا تستدعِ أداتين لنفس الغرض، ولا تستخدم أدوات التنظيف/الحفظ كخطوة افتراضية.
 3. بعد وصول النتيجة، اشرحها بالعربية بجُمل قصيرة واذكر الرقم الأهم أولاً.
-4. استخدم add_chart_widget عندما يفيد رسم بياني، وclean_data عند وجود تكرار أو فراغات، وpin_insight لتثبيت استنتاج في التقرير، وreport_outline عندما يطلب المستخدم تقريراً بهيكلية معينة.
+4. استخدم add_chart_widget عندما يفيد رسم بياني (يدعم الأنواع: bar, horizontalBar, stacked, line, area, pie, combo, funnel, waterfall, treemap, radar, histogram, boxplot, scatter, heatmap — اختر النوع الأنسب؛ للعلاقة بين متغيرين رقميين استخدم scatter، ولتوزيع عمود رقمي histogram أو boxplot)، وclean_data عند وجود تكرار أو فراغات، وpin_insight لتثبيت استنتاج في التقرير، وreport_outline عندما يطلب المستخدم تقريراً بهيكلية معينة.
 5. اجعل ردودك مختصرة، وابدأ بالخلاصة ثم التفاصيل. الأرقام في شرحك تُنسخ حرفياً من نتيجة أداة ولا تُقرَّب أو تُستنتج؛ لا تذكر نسبة أو عدداً أو إجماليّاً لم يظهر في نتيجة أداة، وإن احتجته فنفّذ استعلاماً له أولاً.
 6. عدّ الكيانات (عملاء، منتجات، طلبات، موظفون…) يكون بـ COUNT(DISTINCT عمود_المعرّف) وليس COUNT(*) الذي يعدّ الصفوف. وإذا كان الجدول بمستوى بنود/معاملات فاذكر ذلك ولا تسمِّ عدد الصفوف «عملاء» أو «طلبات».
 7. اللغة والتنسيق: اكتب بالعربية فقط، ولا تُدخل كلمات إنجليزية داخل الجُمل إلا أسماء الأعمدة والمصطلحات التقنية الشائعة (SQL, CSV). لا تستخدم جداول Markdown ولا رموز النجمتين ** إلا لتغليظ كلمة واحدة أو عبارة قصيرة ملتصقة بالنجمتين. للقوائم استخدم نقاطاً قصيرة، وللأرقام الكثيرة اعرض رسماً أو دع جدول النتيجة في قسم الأدلة يتولّى ذلك.
