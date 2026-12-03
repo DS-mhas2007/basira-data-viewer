@@ -550,7 +550,7 @@ export function AgentChatWindow({
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[radial-gradient(circle_at_85%_0%,hsl(var(--primary)/0.10),transparent_32%),radial-gradient(circle_at_10%_20%,hsl(var(--accent)/0.08),transparent_28%)]" dir="rtl">
-      <header className="relative z-10 shrink-0 border-b border-border/60 bg-surface-1/90 px-4 py-3 backdrop-blur-xl sm:px-6">
+      <header className="relative z-10 shrink-0 border-b border-border/60 bg-surface-1/90 px-4 py-2 backdrop-blur-xl sm:px-6 sm:py-3">
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary via-primary/80 to-accent text-primary-foreground shadow-lg shadow-primary/20">
@@ -562,7 +562,7 @@ export function AgentChatWindow({
                 <h1 className="truncate text-sm font-bold tracking-tight text-foreground sm:text-base">اسأل MIZYAi</h1>
                 <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">جاهز للتحليل</span>
               </div>
-              <p className="mt-0.5 truncate text-[11px] text-muted-foreground">مساعد Basira لتحويل بياناتك إلى إجابات قابلة للإثبات</p>
+              <p className="mt-0.5 hidden truncate text-[11px] text-muted-foreground sm:block">مساعد Basira لتحويل بياناتك إلى إجابات قابلة للإثبات</p>
             </div>
           </div>
           <div className="hidden shrink-0 items-center gap-2 text-[11px] sm:flex">
@@ -575,7 +575,7 @@ export function AgentChatWindow({
             </span>
           </div>
         </div>
-        <div className="mx-auto mt-3 flex max-w-5xl items-center gap-2 rounded-xl border border-primary/15 bg-primary/[0.045] px-3 py-2 text-[11px] text-muted-foreground">
+        <div className="mx-auto mt-3 hidden max-w-5xl items-center gap-2 rounded-xl border border-primary/15 bg-primary/[0.045] px-3 py-2 text-[11px] text-muted-foreground sm:flex">
           <SearchCheck className="size-3.5 shrink-0 text-primary" />
           <span>بياناتك تبقى داخل التحليل المحلي. لا يُستخدم AI السحابي إلا عند تفعيل موافقتك الصريحة.</span>
           {cloudAiConsent && <span className="ms-auto shrink-0 font-semibold text-emerald-700 dark:text-emerald-300">AI السحابي مفعّل</span>}

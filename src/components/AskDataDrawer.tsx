@@ -171,14 +171,14 @@ export function AskDataDrawer({
         side="left"
         className="mz-glass-card mz-glass-card--dual flex w-full flex-col gap-0 border-e border-border/60 p-0 h-dvh min-w-0 sm:max-w-[640px]"
       >
-        <SheetHeader className="shrink-0 border-b border-foreground/[0.1] px-5 py-4 pr-14 text-start">
+        <SheetHeader className="shrink-0 border-b border-foreground/[0.1] px-4 py-2.5 pr-14 text-start sm:px-5 sm:py-4">
           <SheetTitle className="flex items-center gap-2.5 font-display text-lg font-bold">
             <span className="flex size-8 items-center justify-center rounded-xl bg-accent/15 text-accent">
               <Sparkles className="size-4" strokeWidth={2} />
             </span>
             محلل MIZYAi
           </SheetTitle>
-          <p className="text-xs text-muted-foreground">
+          <p className="hidden text-xs text-muted-foreground sm:block">
             اسأل بلغة طبيعية؛ سيتولى MIZYAi اختيار التحليل المناسب، وتنفيذ الخطوات، ثم عرض الخلاصة
             والأدلة عند الحاجة.
           </p>
@@ -186,7 +186,7 @@ export function AskDataDrawer({
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {authed && (
-              <div className="mx-5 mb-3 mt-3 flex items-center gap-2">
+              <div className="mx-4 mb-2 mt-2 flex items-center gap-2 sm:mx-5 sm:mb-3 sm:mt-3">
                 <select
                   aria-label="محادثة المشروع الحالية"
                   value={threadId ?? ""}
@@ -217,7 +217,7 @@ export function AskDataDrawer({
               </div>
             )}
             {authed && legacyThreads.length > 0 && projectId && (
-              <details className="mz-glass-inset mx-5 mb-3 rounded-xl px-3 py-2">
+              <details className="mz-glass-inset mx-4 mb-2 rounded-xl px-3 py-1.5 sm:mx-5 sm:mb-3 sm:py-2">
                 <summary className="cursor-pointer list-none text-xs text-muted-foreground">
                   محادثات سابقة غير مرتبطة بمشروع ({legacyThreads.length})
                 </summary>
