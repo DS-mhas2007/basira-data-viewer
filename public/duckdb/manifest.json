@@ -6,5 +6,10 @@
     "duckdb-eh.wasm.part0",
     "duckdb-eh.wasm.part1",
     "duckdb-eh.wasm.part2"
+  ],
+  "partSha256": [
+    "2c15270278ad7561304e6e52c6660e45ea56f47b7ef5f27bf64de038be806023",
+    "a5dba7f12fd7e0a70297d0f381d8d281e089ae732a83dd486a3a13a81492f262",
+    "1faab66d3011895af85051c72f6f728cd9c8e58d218ac41863a49d0db35004dc"
   ]
 }

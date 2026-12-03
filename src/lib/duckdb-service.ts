@@ -6,6 +6,7 @@
  */
 import type { AsyncDuckDB, AsyncDuckDBConnection } from "@duckdb/duckdb-wasm";
 import type { ParsedSheet, Row } from "./parse-file";
+import { clearDuckProgress } from "./duckdb-progress";
 import { stringifyMixedColumns } from "./mixed-columns";
 import { ensureLimit, scanSql } from "./sql-tokenize";
 import { convertCell } from "./arrow-values";
@@ -289,6 +290,7 @@ class DuckDBService {
         this.worker = worker;
         this.workerUrl = workerUrl;
         this.conn = await db.connect();
+        clearDuckProgress();
       })().catch((err) => {
         this.initPromise = null;
         throw err;

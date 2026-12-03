@@ -49,6 +49,7 @@ import { DiscoveryHome } from "@/components/discovery/DiscoveryHome";
 import { BasiraLogo } from "@/components/BasiraLogo";
 import { SpotlightTour } from "@/components/SpotlightTour";
 import { ProcessingSteps, type Stage } from "@/components/ProcessingSteps";
+import { DuckLoadStatus } from "@/components/DuckLoadStatus";
 import { TableSkeleton } from "@/components/TableSkeleton";
 import { StatsSkeleton } from "@/components/StatsSkeleton";
 import { HealthScoreCard } from "@/components/HealthScoreCard";
@@ -1281,6 +1282,7 @@ function Index() {
 
             {loading && (
               <section className="space-y-6">
+                <DuckLoadStatus />
                 <StatsSkeleton />
                 <HealthSkeleton />
                 <TableSkeleton />

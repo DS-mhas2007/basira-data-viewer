@@ -61,7 +61,7 @@ describe("EChartsView", () => {
       series: [{ type: "bar" as const, data: [2, 3] }],
     };
     const { container, unmount } = render(<EChartsView option={option} pdfExport />);
-    const host = container.firstChild;
+    const host = container.querySelector('[role="img"]');
 
     await waitFor(() => {
       expect(mocks.registerReportChart).toHaveBeenCalledWith(host, option);
@@ -106,7 +106,7 @@ describe("EChartsView", () => {
 
     onResize?.([], {} as ResizeObserver);
     expect(mocks.chart.resize).toHaveBeenCalledTimes(1);
-    expect(observe).toHaveBeenCalledWith(container.firstChild);
+    expect(observe).toHaveBeenCalledWith(container.querySelector('[role="img"]'));
 
     unmount();
     expect(disconnect).toHaveBeenCalledTimes(1);
