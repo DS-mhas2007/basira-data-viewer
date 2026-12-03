@@ -148,3 +148,42 @@ export async function chartToSvg(
     height: opts.height ?? 540,
   });
 }
+
+const escXml = (s: string) =>
+  s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+
+/**
+ * يضيف تذييلاً نصياً (طريقة التجميع والتحذيرات) أسفل SVG حتى لا تنفصل الصورة المصدّرة عن سياقها.
+ * يوسّع الارتفاع ولا يمسّ الرسم نفسه. يرجع الـ SVG كما هو إن لم يكن بالشكل المتوقع.
+ */
+export function appendSvgFootnote(
+  svg: string,
+  lines: string[],
+  opts: { color?: string; background?: string | null } = {},
+): string {
+  const clean = lines.map((l) => l.trim()).filter(Boolean);
+  if (clean.length === 0) return svg;
+  const open = svg.match(/<svg\b[^>]*>/);
+  if (!open) return svg;
+  const tag = open[0];
+  const w = Number(tag.match(/\bwidth="([\d.]+)/)?.[1]);
+  const h = Number(tag.match(/\bheight="([\d.]+)/)?.[1]);
+  if (!Number.isFinite(w) || !Number.isFinite(h)) return svg;
+  const lineH = 20;
+  const extra = clean.length * lineH + 14;
+  let newTag = tag.replace(/\bheight="[\d.]+(px)?"/, `height="${h + extra}"`);
+  newTag = newTag.replace(/viewBox="([\d.\-]+) ([\d.\-]+) ([\d.]+) ([\d.]+)"/, (_m, a, b, c) => {
+    return `viewBox="${a} ${b} ${c} ${h + extra}"`;
+  });
+  const fill = opts.color ?? "#9AA8BD";
+  const bg = opts.background
+    ? `<rect x="0" y="${h}" width="${w}" height="${extra}" fill="${escXml(opts.background)}"/>`
+    : "";
+  const texts = clean
+    .map(
+      (l, i) =>
+        `<text x="${w - 16}" y="${h + 8 + (i + 1) * lineH - 6}" text-anchor="end" direction="rtl" font-size="12" font-family="sans-serif" fill="${fill}">${escXml(l)}</text>`,
+    )
+    .join("");
+  return svg.replace(tag, newTag).replace(/<\/svg>\s*$/, `${bg}${texts}</svg>`);
+}

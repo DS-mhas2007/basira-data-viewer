@@ -48,6 +48,7 @@ import {
 import { formatDuration, QUERY_DEBOUNCE_MS, slowQueryHint } from "@/lib/chart-perf";
 import {
   chartToCsv,
+  appendSvgFootnote,
   chartToSvg,
   missingColumns,
   parseChartConfigFile,
@@ -287,7 +288,11 @@ export function ChartStudioModal({
   const exportSvg = async () => {
     try {
       saveBlob(
-        await chartToSvg(cfg, data, { background: transparent ? null : exportBackground() }),
+        appendSvgFootnote(
+          await chartToSvg(cfg, data, { background: transparent ? null : exportBackground() }),
+          trust ? [trust.basis, ...trust.warnings] : [],
+          { background: transparent ? null : exportBackground() },
+        ),
         "image/svg+xml",
         "svg",
       );
