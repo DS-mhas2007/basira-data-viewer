@@ -1,3 +1,4 @@
+import { GUIDES } from "@/lib/guides";
 import { Link, useLocation } from "@tanstack/react-router";
 import { getGuideToolLink } from "@/lib/guide-tools";
 import { ArrowLeft, UploadCloud, Sparkles } from "@/components/icons";
@@ -42,6 +43,7 @@ export function GuideLayout({
 }) {
   const { pathname } = useLocation();
   const toolLink = getGuideToolLink(pathname);
+  const relatedLinks = fillRelatedGuides(pathname, related);
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -95,11 +97,11 @@ export function GuideLayout({
 
           {children}
 
-          {related.length > 0 && (
+          {relatedLinks.length > 0 && (
             <nav className="space-y-2 rounded-2xl border border-border/50 bg-surface-1 p-5">
               <h2 className="font-display text-sm font-bold">أدلة ذات صلة</h2>
               <ul className="space-y-1.5">
-                {related.map((r) => (
+                {relatedLinks.map((r) => (
                   <li key={r.to}>
                     <Link
                       to={r.to as never}
@@ -152,3 +154,23 @@ export function GuideLayout({
     </div>
   );
 }
+
+/** Top up hand-picked related links with same-category guides so every guide links to at least 4 others. */
+function fillRelatedGuides(pathname: string, related: { to: string; label: string }[]) {
+  const current = pathname.replace(/\/$/, "");
+  const seen = new Set([current, ...related.map((r) => r.to)]);
+  const category = GUIDES.find((g) => g.to === current)?.category;
+  const pool = [
+    ...GUIDES.filter((g) => g.category === category),
+    ...GUIDES.filter((g) => g.category !== category),
+  ];
+  const out = [...related];
+  for (const g of pool) {
+    if (out.length >= 4) break;
+    if (seen.has(g.to)) continue;
+    seen.add(g.to);
+    out.push({ to: g.to, label: g.title });
+  }
+  return out;
+}
+
