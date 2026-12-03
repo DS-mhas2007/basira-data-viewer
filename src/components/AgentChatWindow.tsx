@@ -128,7 +128,10 @@ export function AgentChatWindow({
   onInitialQuestionSent,
   initialQuestion,
   onOpenDashboard,
+  onChromeHiddenChange,
 }: {
+  /** يُبلَّغ بإخفاء الرأس أثناء التمرير للأسفل على الجوال (ويعود عند التمرير للأعلى). */
+  onChromeHiddenChange?: ((hidden: boolean) => void) | undefined;
   threadId: string;
   projectId: string | null;
   datasetAlias?: string | null | undefined;
@@ -151,6 +154,10 @@ export function AgentChatWindow({
   const { cloudAiConsent, cloudAiConsentReady, setCloudAiConsent } = useCloudAiConsent();
   const planQuickQuery = useServerFn(planAiQuery);
   const quickPlanner = useMemo(() => metered(planQuickQuery), [planQuickQuery]);
+  const [chromeHidden, setChromeHidden] = useState(false);
+  const chromeHiddenRef = useRef(false);
+  const chromeToggledAtRef = useRef(0);
+  const lastTopRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
   const followingRef = useRef(true);
   const [showLatest, setShowLatest] = useState(false);
@@ -550,7 +557,7 @@ export function AgentChatWindow({
 
   return (
     <div className="relative flex h-full min-h-0 min-w-0 flex-col overflow-hidden bg-[radial-gradient(circle_at_85%_0%,hsl(var(--primary)/0.10),transparent_32%),radial-gradient(circle_at_10%_20%,hsl(var(--accent)/0.08),transparent_28%)]" dir="rtl">
-      <header className="relative z-10 shrink-0 border-b border-border/60 bg-surface-1/90 px-4 py-2 backdrop-blur-xl sm:px-6 sm:py-3">
+      <header className={`relative z-10 shrink-0 border-b border-border/60 bg-surface-1/90 px-4 py-2 backdrop-blur-xl sm:px-6 sm:py-3 ${chromeHidden ? "max-sm:hidden" : ""}`}>
         <div className="mx-auto flex max-w-5xl items-center justify-between gap-3">
           <div className="flex min-w-0 items-center gap-3">
             <div className="relative flex size-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-primary via-primary/80 to-accent text-primary-foreground shadow-lg shadow-primary/20">
@@ -588,6 +595,23 @@ export function AgentChatWindow({
           const nearBottom = scrollHeight - scrollTop - clientHeight < 80;
           followingRef.current = nearBottom;
           setShowLatest(!nearBottom);
+          // إخفاء الرأس عند التمرير للأسفل وإظهاره عند الصعود (بهامش لتفادي الاهتزاز).
+          const now = Date.now();
+          const delta = scrollTop - lastTopRef.current;
+          if (now - chromeToggledAtRef.current > 500 && scrollHeight - clientHeight > 260) {
+            if (delta > 12 && scrollTop > 90 && !chromeHiddenRef.current) {
+              chromeHiddenRef.current = true;
+              chromeToggledAtRef.current = now;
+              setChromeHidden(true);
+              onChromeHiddenChange?.(true);
+            } else if ((delta < -12 || scrollTop < 30) && chromeHiddenRef.current) {
+              chromeHiddenRef.current = false;
+              chromeToggledAtRef.current = now;
+              setChromeHidden(false);
+              onChromeHiddenChange?.(false);
+            }
+          }
+          lastTopRef.current = scrollTop;
         }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-6 sm:px-6 sm:py-8"
       >

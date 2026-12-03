@@ -53,6 +53,7 @@ export function AskDataDrawer({
   const [loadingThreads, setLoadingThreads] = useState(false);
   const [creatingThread, setCreatingThread] = useState(false);
   const [chatError, setChatError] = useState(false);
+  const [chromeHidden, setChromeHidden] = useState(false);
 
   // كل مشروع يحمّل قائمة محادثاته فقط، ويبدأ محادثة مستقلة إن لم توجد.
   useEffect(() => {
@@ -65,6 +66,7 @@ export function AskDataDrawer({
     setLegacyThreadId("");
     setAuthed(null);
     setChatError(false);
+    setChromeHidden(false);
     setLoadingThreads(true);
     void (async () => {
       const sessionReady = await hasAiSession();
@@ -171,7 +173,7 @@ export function AskDataDrawer({
         side="left"
         className="mz-glass-card mz-glass-card--dual flex w-full flex-col gap-0 border-e border-border/60 p-0 h-dvh min-w-0 sm:max-w-[640px]"
       >
-        <SheetHeader className="shrink-0 border-b border-foreground/[0.1] px-4 py-2.5 pr-14 text-start sm:px-5 sm:py-4">
+        <SheetHeader className={`shrink-0 border-b border-foreground/[0.1] px-4 py-2.5 pr-14 text-start sm:px-5 sm:py-4 ${chromeHidden ? "max-sm:hidden" : ""}`}>
           <SheetTitle className="flex items-center gap-2.5 font-display text-lg font-bold">
             <span className="flex size-8 items-center justify-center rounded-xl bg-accent/15 text-accent">
               <Sparkles className="size-4" strokeWidth={2} />
@@ -186,7 +188,7 @@ export function AskDataDrawer({
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {authed && (
-              <div className="mx-4 mb-2 mt-2 flex items-center gap-2 sm:mx-5 sm:mb-3 sm:mt-3">
+              <div className={`mx-4 mb-2 mt-2 flex items-center gap-2 sm:mx-5 sm:mb-3 sm:mt-3 ${chromeHidden ? "max-sm:hidden" : ""}`}>
                 <select
                   aria-label="محادثة المشروع الحالية"
                   value={threadId ?? ""}
@@ -217,7 +219,7 @@ export function AskDataDrawer({
               </div>
             )}
             {authed && legacyThreads.length > 0 && projectId && (
-              <details className="mz-glass-inset mx-4 mb-2 rounded-xl px-3 py-1.5 sm:mx-5 sm:mb-3 sm:py-2">
+              <details className={`mz-glass-inset mx-4 mb-2 rounded-xl px-3 py-1.5 sm:mx-5 sm:mb-3 sm:py-2 ${chromeHidden ? "max-sm:hidden" : ""}`}>
                 <summary className="cursor-pointer list-none text-xs text-muted-foreground">
                   محادثات سابقة غير مرتبطة بمشروع ({legacyThreads.length})
                 </summary>
@@ -271,6 +273,7 @@ export function AskDataDrawer({
                 initialQuestion={initialQuestion}
                 onOpenDashboard={onOpenDashboard}
                 onInitialQuestionSent={onInitialQuestionSent}
+                onChromeHiddenChange={setChromeHidden}
                 onFirstMessage={(text) => {
                   const title = text.trim().slice(0, 40) || "محادثة جديدة";
                   void renameThread(threadId, title, projectId)
