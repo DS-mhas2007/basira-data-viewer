@@ -49,27 +49,33 @@ export function CloudAiConsentControl({
   onChange: (value: boolean) => void;
 }) {
   return (
-    <label className="mz-glass-inset flex cursor-pointer items-start gap-2.5 rounded-xl border border-border/60 px-3 py-2.5 text-[11px] text-muted-foreground">
-      <Switch
-        checked={checked}
-        onCheckedChange={onChange}
-        aria-label="السماح بإرسال البيانات إلى AI سحابي"
-        className="mt-0.5 shrink-0"
-      />
-      <span className="leading-relaxed">
-        <span className="font-semibold text-foreground">السماح باستخدام AI سحابي</span>
-        <span className="block font-medium">يتطلب AI السحابي تسجيل الدخول إلى حساب؛ التحليل المحلي متاح دون حساب.</span>
-        <span className="block">
-          عند تشغيله، يُرسل السؤال والبيانات اللازمة للتحليل إلى مزوّد AI (مثل مخطط الأعمدة وعينة
-          محدودة أو نتائج الأدوات/الملخص). لا يُرسل الملف كاملاً في مسارات التحليل، والتحليل المحلي لا
-          يحتاج هذا الإذن. هذا الخيار مستقل عن حفظ المحادثة ويمكن إيقافه في أي وقت.
+    <div className="mz-glass-inset rounded-xl border border-border/60 px-3 py-2.5 text-[11px] text-muted-foreground">
+      <label className="flex cursor-pointer items-center justify-between gap-3">
+        <span className="min-w-0 leading-relaxed">
+          <span className="block text-xs font-semibold text-foreground">
+            السماح باستخدام AI سحابي
+          </span>
+          <span className="block" role="status">
+            {checked
+              ? "مسموح حالياً — يتطلب تسجيل الدخول."
+              : "مغلق: لن يُرسل شيء إلى مزوّد AI حتى توافق."}
+          </span>
         </span>
-        <span className="mt-1 block font-medium" role="status">
-          {checked
-            ? "الإرسال السحابي مسموح حالياً."
-            : "مغلق افتراضياً: لن يُرسل أي طلب إلى مزوّد AI حتى توافق."}
-        </span>
-      </span>
-    </label>
+        <Switch
+          checked={checked}
+          onCheckedChange={onChange}
+          aria-label="السماح بإرسال البيانات إلى AI سحابي"
+          className="shrink-0"
+        />
+      </label>
+      <details className="mt-1.5">
+        <summary className="cursor-pointer select-none text-primary/80">ماذا يُرسل بالضبط؟</summary>
+        <p className="mt-1 leading-relaxed">
+          عند تشغيله يُرسل السؤال والبيانات اللازمة للتحليل إلى مزوّد AI (مثل مخطط الأعمدة وعينة
+          محدودة أو نتائج الأدوات/الملخص). لا يُرسل الملف كاملاً، والتحليل المحلي لا يحتاج هذا
+          الإذن. الخيار مستقل عن حفظ المحادثة ويمكن إيقافه في أي وقت.
+        </p>
+      </details>
+    </div>
   );
 }

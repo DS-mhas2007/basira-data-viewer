@@ -1294,17 +1294,20 @@ export function AgentChatWindow({
             busy={busy}
             onStop={stopResponse}
           />
-          <div className="mt-2 flex min-w-0 items-center justify-between gap-2 rounded-lg px-1">
-            <PrivateChatToggle saving={saveChat} onChange={changeSaveChat} />
-            {dataset && (
-              <span className="shrink-0 text-[11px] text-muted-foreground">
-                {dataset.rowCount.toLocaleString("ar")} صف
+          <details className="group mt-2 rounded-xl border border-border/50 bg-background/35">
+            <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-[11px] text-muted-foreground">
+              <span>
+                الخصوصية: {saveChat ? "المحادثة تُحفظ" : "بدون حفظ"} · AI السحابي{" "}
+                {cloudAiConsent ? "مفعّل" : "مغلق"}
               </span>
-            )}
-          </div>
-          <div className="mt-2 rounded-xl border border-border/50 bg-background/35 px-3 py-2">
-            <CloudAiConsentControl checked={cloudAiConsent} onChange={setCloudAiConsent} />
-          </div>
+              <span className="text-primary/80 group-open:hidden">تعديل</span>
+              <span className="hidden text-primary/80 group-open:inline">إخفاء</span>
+            </summary>
+            <div className="space-y-2 px-2 pb-2">
+              <PrivateChatToggle saving={saveChat} onChange={changeSaveChat} />
+              <CloudAiConsentControl checked={cloudAiConsent} onChange={setCloudAiConsent} />
+            </div>
+          </details>
         </div>
       </div>
     </div>
