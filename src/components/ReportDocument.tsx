@@ -36,6 +36,7 @@ import {
   buildSqlLineageReport,
   recommendationMatrix,
   topBottomLists,
+  reportChartNote,
   type ActionBucket,
 } from "@/lib/report-derive";
 import { cleanCell, dirOf, formatSql, tokenizeSql } from "@/lib/report-format";
@@ -401,6 +402,12 @@ function ReportChart({ plan, rows, height = 250 }: { plan: AiPlan; rows: Row[]; 
     for (const m of metrics) o[m] = Number(r[m] ?? 0);
     return o;
   });
+  const missingAsZero = rows.slice(0, 24).reduce(
+    (n, r) =>
+      n + metrics.filter((m) => r[m] === null || r[m] === undefined || r[m] === "").length,
+    0,
+  );
+  const chartNote = reportChartNote(rows.length, data.length, missingAsZero);
   const chartHasArabicLabels = data.some((point) =>
     /[\u0600-\u06ff\u0750-\u077f\u08a0-\u08ff]/.test(String(point[x] ?? "")),
   );
@@ -485,6 +492,11 @@ function ReportChart({ plan, rows, height = 250 }: { plan: AiPlan; rows: Row[]; 
           pdfExport
         />
       </div>
+      {chartNote && (
+        <div style={{ marginTop: 6, fontSize: 10.5, color: MUTED, textAlign: "right" }}>
+          {chartNote}
+        </div>
+      )}
     </Card>
   );
 }

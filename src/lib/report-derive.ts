@@ -565,3 +565,14 @@ export function buildOverview(
     );
   return { snapshot, findings, cautions };
 }
+
+/**
+ * ملاحظة ثقة تحت مخطط التقرير: القص الصامت للصفوف والقيم الفارغة التي رُسمت صفراً.
+ * ترجع null عندما لا يوجد ما يُنبَّه إليه.
+ */
+export function reportChartNote(total: number, shown: number, missingAsZero: number): string | null {
+  const parts: string[] = [];
+  if (shown < total) parts.push(`يعرض المخطط أول ${shown} من ${total} صفاً`);
+  if (missingAsZero > 0) parts.push(`${missingAsZero} قيمة فارغة رُسمت صفراً`);
+  return parts.length ? parts.join(" — ") : null;
+}

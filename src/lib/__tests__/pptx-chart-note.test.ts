@@ -10,3 +10,16 @@ describe("pptxChartNote", () => {
     expect(pptxChartNote("Sales", 8, 8)).not.toContain("أول");
   });
 });
+
+import { reportChartNote } from "@/lib/report-derive";
+
+describe("reportChartNote", () => {
+  it("returns null when nothing to flag", () => {
+    expect(reportChartNote(10, 10, 0)).toBeNull();
+  });
+  it("flags truncation and missing values", () => {
+    const n = reportChartNote(40, 24, 3)!;
+    expect(n).toContain("أول 24 من 40");
+    expect(n).toContain("3 قيمة فارغة");
+  });
+});
