@@ -53,8 +53,12 @@ async function output(
 }
 
 describe("audit seal source/output provenance", () => {
-  beforeEach(() => vi.stubGlobal("crypto", webcrypto));
-  afterAll(() => vi.unstubAllGlobals());
+  beforeEach(() => {
+    vi.stubGlobal("crypto", webcrypto);
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
 
   it("records distinct source, transformation, execution and output identities for an unchanged dataset", async () => {
     const snapshot = await output([['{"order_id":"a","amount":2}', "1"]], 1);

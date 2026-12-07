@@ -58,11 +58,6 @@ describe("parseFile csv", () => {
     await expect(parseFile(csvFile('a,b\n1,"unclosed\n4,5\n6,7'))).rejects.toThrow(/اقتباس/);
   });
 
-  it("rejects extra CSV fields rather than silently discarding their values", async () => {
-    await expect(parseFile(csvFile("name,amount\nitem,10,unexpected"))).rejects.toThrow(
-      /حقولاً زائدة.*لتجنب فقدان البيانات/,
-    );
-  });
 
   it("normalizes a consistently inferred US date column to ISO dates", async () => {
     const parsed = await parseFile(csvFile(

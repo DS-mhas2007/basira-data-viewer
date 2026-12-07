@@ -55,6 +55,8 @@ export interface OutputDatasetSnapshot {
   engineVersion: string;
 }
 
+// ملاحظة: لا نستخدم to_json — دوال JSON تنهار في DuckDB-WASM (function signature mismatch)
+// ونسخة node لا تحمّلها دون إنترنت؛ تحويل struct إلى VARCHAR حتمي ويحفظ NULL وأسماء الحقول.
 export function buildOutputFingerprintQuery(table: string, schema: ColumnSchema[]): string {
   if (schema.length === 0) throw new Error("Cannot fingerprint an output without a schema.");
   const fields = schema.map((column) =>
@@ -67,7 +69,7 @@ export function buildOutputFingerprintQuery(table: string, schema: ColumnSchema[
     ? `coalesce(sum(CASE WHEN ${nonFiniteChecks.join(" OR ")} THEN 1 ELSE 0 END), 0)::VARCHAR`
     : "'0'";
   return `WITH canonical AS (
-    SELECT CAST(to_json(struct_pack(${fields})) AS VARCHAR) AS row_json
+    SELECT CAST(struct_pack(${fields}) AS VARCHAR) AS row_json
     FROM ${quoteIdent(table)}
   ),
   stats AS (

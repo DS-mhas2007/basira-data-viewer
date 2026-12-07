@@ -75,7 +75,7 @@ describe("buildHtmlReport preview limits", () => {
     expect(html).toContain("الناتج التحليلي");
     expect(html).toContain("ليس توقيعاً رقمياً");
     expect(html).toContain("لا تثبت أصالة الملف");
-    expect(html).toContain(seal.output.fingerprint);
+    expect(html).toContain(seal.output!.fingerprint);
     expect(html).not.toContain("ختم المصداقية — تحليل محلي موثّق");
   });
 });
