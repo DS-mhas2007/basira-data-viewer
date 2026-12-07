@@ -24,7 +24,11 @@ import { planAiQuery, type AiPlan } from "@/lib/ai-query.functions";
 import { metered } from "@/lib/ai-action";
 import { QuotaMeter } from "@/components/QuotaMeter";
 import { duckdb, type TableInfo } from "@/lib/duckdb-service";
-import { runValidatedQuery, schemaFromTableInfo } from "@/lib/sql-validator";
+import {
+  assessResultCompleteness,
+  runValidatedQuery,
+  schemaFromTableInfo,
+} from "@/lib/sql-validator";
 import type { Row } from "@/lib/parse-file";
 import type { HealthReport } from "@/lib/data-health";
 import { EvidenceCard, type EvidenceData } from "@/components/EvidenceCard";
@@ -65,6 +69,8 @@ interface Turn {
   rows: Row[];
   evidence: EvidenceData;
   autoFixed: boolean;
+  /** الاستعلام الذي نُفّذ فعلياً (بعد فرض LIMIT)، لتقييم اكتمال النتيجة. */
+  executedSql: string;
 }
 
 export function AskData({
@@ -182,6 +188,7 @@ export function AskData({
           plan: p,
           rows: data,
           autoFixed: attempt > 0,
+          executedSql,
           evidence: {
             id: `${Date.now()}`,
             title: p.title_ar,
@@ -433,6 +440,17 @@ export function AskData({
                   تم تصحيح الاستعلام تلقائياً بعد محاولة فاشلة.
                 </p>
               )}
+
+              {(() => {
+                const c = assessResultCompleteness(t.executedSql, t.rows.length);
+                return c.possiblyTruncated || c.hasOffset ? (
+                  <p className="text-[11px] text-warning" role="note">
+                    {c.possiblyTruncated
+                      ? `النتيجة بلغت حد ${c.limit} صف وقد توجد صفوف أخرى لم تُعرض؛ الأرقام هنا لا تمثل كل البيانات.`
+                      : "الاستعلام يتخطى بعض الصفوف (OFFSET)."}
+                  </p>
+                ) : null;
+              })()}
 
               {t.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">

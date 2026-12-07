@@ -374,3 +374,23 @@ export async function runValidatedQuery(
   });
   return { result, rows };
 }
+
+export interface ResultCompleteness {
+  /** عدد الصفوف بلغ حد LIMIT الأخير في الاستعلام: قد توجد صفوف أخرى لم تُعرض. */
+  possiblyTruncated: boolean;
+  limit: number | null;
+  /** يوجد OFFSET: الصفوف المتخطاة لا تظهر في النتيجة. */
+  hasOffset: boolean;
+}
+
+const RESULT_TRAILING_LIMIT = /\blimit\s+(\d+)(\s+offset\s+\d+)?\s*$/i;
+
+/** يقيّم اكتمال نتيجة SQL من الاستعلام المنفَّذ فعلياً وعدد الصفوف العائدة. */
+export function assessResultCompleteness(executedSql: string, rowCount: number): ResultCompleteness {
+  const scanned = scanSql(executedSql);
+  const text = (scanned.ok ? scanned.skeleton : executedSql).trim().replace(/;+\s*$/, "").trim();
+  const m = RESULT_TRAILING_LIMIT.exec(text);
+  if (!m) return { possiblyTruncated: false, limit: null, hasOffset: false };
+  const limit = Number(m[1]);
+  return { possiblyTruncated: rowCount >= limit, limit, hasOffset: Boolean(m[2]) };
+}
