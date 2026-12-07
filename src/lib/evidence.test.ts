@@ -52,3 +52,23 @@ describe("extractDateTryCasts", () => {
     expect(extractDateTryCasts("SELECT CAST(OrderDate AS DATE), OrderDate FROM dataset")).toEqual([]);
   });
 });
+
+import { buildSampleWarnings } from "./evidence";
+
+describe("buildSampleWarnings", () => {
+  it("warns on a small overall sample", () => {
+    expect(buildSampleWarnings("SELECT 1", [], 12)[0]).toContain("12 صفاً");
+  });
+  it("is silent for adequate samples or unknown size", () => {
+    expect(buildSampleWarnings("SELECT 1", [], 500)).toEqual([]);
+    expect(buildSampleWarnings("SELECT 1", [], null)).toEqual([]);
+  });
+  it("flags tiny groups only when a count column exists", () => {
+    const rows = [
+      { city: "a", count: 2 },
+      { city: "b", count: 50 },
+    ];
+    expect(buildSampleWarnings("SELECT city, count(*) AS count FROM t GROUP BY city", rows, 100)[0]).toContain("1 من المجموعات");
+    expect(buildSampleWarnings("SELECT city, avg(x) AS m FROM t GROUP BY city", [{ city: "a", m: 3 }], 100)).toEqual([]);
+  });
+});

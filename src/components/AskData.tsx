@@ -201,7 +201,7 @@ export function AskData({
             warnings: buildWarnings(p, health, [
               ...(data[0] ? Object.keys(data[0]) : []),
               ...sourceColumns.map((col) => col.name),
-            ]),
+            ], { rows: data, baseRowCount, sql: executedSql }),
             lineage: buildMetricLineage(
               executedSql,
               {

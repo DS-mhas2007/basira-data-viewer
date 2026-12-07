@@ -233,12 +233,50 @@ export async function addDateCastQuality(
 }
 
 /** تحذيرات النموذج + تحذير تلقائي من تقرير صحة البيانات (الوحدة 3). */
+export const SMALL_SAMPLE_ROWS = 30;
+export const SMALL_GROUP_ROWS = 5;
+const COUNT_COLUMN = /^(count|cnt|n|num|total_count|row_count|عدد|العدد)$/i;
+
+/**
+ * تحذيرات حجم العينة: عينة كلية صغيرة، أو مجموعات (GROUP BY) تستند إلى صفوف قليلة جداً
+ * عندما تحتوي النتيجة على عمود عدّ صريح. لا تخمّن عندما لا يوجد عدّ.
+ */
+export function buildSampleWarnings(
+  sql: string,
+  rows: Row[],
+  baseRowCount: number | null | undefined,
+): string[] {
+  const out: string[] = [];
+  if (typeof baseRowCount === "number" && baseRowCount > 0 && baseRowCount < SMALL_SAMPLE_ROWS) {
+    out.push(
+      `الاستنتاج مبني على ${baseRowCount} صفاً فقط (أقل من ${SMALL_SAMPLE_ROWS}) — عينة صغيرة، لا تعتمد على الفروق أو الاتجاهات هنا كدليل قوي.`,
+    );
+  }
+  if (/\bgroup\s+by\b/i.test(sql) && rows.length > 0) {
+    const countKey = Object.keys(rows[0] ?? {}).find((k) => COUNT_COLUMN.test(k));
+    if (countKey) {
+      const small = rows.filter((r) => {
+        const v = Number(r[countKey]);
+        return Number.isFinite(v) && v > 0 && v < SMALL_GROUP_ROWS;
+      }).length;
+      if (small > 0) {
+        out.push(
+          `${small} من المجموعات تستند إلى أقل من ${SMALL_GROUP_ROWS} صفوف — متوسطاتها ونسبها غير مستقرة.`,
+        );
+      }
+    }
+  }
+  return out;
+}
+
 export function buildWarnings(
   plan: AiPlan,
   health: HealthReport | null,
   usedColumns: string[],
+  sample?: { rows: Row[]; baseRowCount: number | null | undefined; sql?: string },
 ): string[] {
   const out = [...plan.warnings];
+  if (sample) out.push(...buildSampleWarnings(sample.sql ?? plan.sql, sample.rows, sample.baseRowCount));
   if (!health) return out;
   const sqlLower = plan.sql.toLowerCase();
   for (const col of health.columns) {
