@@ -296,6 +296,14 @@ function bulletSlide(
   footer(slide, `MIZYAi · ${title}`);
 }
 
+/** ملاحظة ثقة تحت المخطط: تُظهر القص الصامت للنقاط حتى لا يُفسَّر المخطط على أنه كامل. */
+export function pptxChartNote(metric: string, total: number, shown: number): string {
+  const base = `القيمة المعروضة: ${metric}`;
+  return shown < total
+    ? `${base} — يعرض أول ${shown} من ${total} نقطة؛ التفاصيل الكاملة في تقرير PDF.`
+    : `${base} — ${total} نقطة.`;
+}
+
 /** شريحة لكل استنتاج: مخطط أصلي قابل للتعديل + التحليل العربي. */
 function insightSlides(pptx: Pptx, data: ReportData) {
   const narrative = data.template === "narrative";
@@ -343,6 +351,17 @@ function insightSlides(pptx: Pptx, data: ReportData) {
           chartArea: { fill: { color: NAVY } },
         },
       );
+      slide.addText(pptxChartNote(st.metricCol, st.points.length, points.length), {
+        x: chartX,
+        y: 6.4,
+        w: chartW,
+        h: 0.3,
+        fontFace: FONT,
+        fontSize: 10,
+        color: MUTED,
+        align: "right",
+        rtlMode: true,
+      });
     } else {
       card(slide, chartX, 1.75, chartW, 4.6);
       slide.addText("النتيجة ليست قابلة للرسم البياني — راجع الجدول في تقرير PDF.", {
