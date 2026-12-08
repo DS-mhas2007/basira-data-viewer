@@ -269,6 +269,41 @@ export function buildSampleWarnings(
   return out;
 }
 
+const ID_LIKE_NAME = /(^|[_\s-])(id|uuid|code|zip|postal|phone|mobile|ssn)($|[_\s-])|id$|رقم|معرف|هاتف|جوال|رمز/i;
+const NUMERIC_AGG = /\b(avg|mean|sum|median|stddev\w*|var\w*)\s*\(\s*(?:cast\s*\(\s*)?"?([^"(),\s]+)"?/gi;
+const CORR_FN = /\bcorr\s*\(\s*"?([^"(),\s]+)"?\s*,\s*"?([^"(),\s]+)"?/gi;
+
+/**
+ * ملاءمة المنهج لنوع المتغير: متوسط/مجموع على عمود يبدو معرّفاً أو رمزاً، وارتباط بعمود ثابت.
+ * قواعد محافظة تعتمد على الاسم وعدد القيم المميزة؛ لا تحذّر عند غياب تقرير الصحة.
+ */
+export function buildMethodFitWarnings(sql: string, health: HealthReport | null): string[] {
+  if (!health) return [];
+  const byName = new Map(health.columns.map((c) => [c.name.toLowerCase(), c]));
+  const out: string[] = [];
+  const seen = new Set<string>();
+  for (const m of sql.matchAll(NUMERIC_AGG)) {
+    const col = byName.get((m[2] ?? "").toLowerCase());
+    if (!col || !col.isNumeric || seen.has(`agg:${col.name}`)) continue;
+    if (ID_LIKE_NAME.test(col.name)) {
+      seen.add(`agg:${col.name}`);
+      out.push(
+        `«${col.name}» يبدو معرّفاً أو رمزاً وليس كمية؛ المتوسط/المجموع عليه لا معنى له — استخدم العدّ أو التجميع بحسبه.`,
+      );
+    }
+  }
+  for (const m of sql.matchAll(CORR_FN)) {
+    for (const name of [m[1], m[2]]) {
+      const col = byName.get((name ?? "").toLowerCase());
+      if (col && col.distinctCount <= 1 && !seen.has(`corr:${col.name}`)) {
+        seen.add(`corr:${col.name}`);
+        out.push(`«${col.name}» ثابت (قيمة واحدة)؛ لا يمكن حساب ارتباط ذي معنى به.`);
+      }
+    }
+  }
+  return out;
+}
+
 export function buildWarnings(
   plan: AiPlan,
   health: HealthReport | null,
@@ -278,6 +313,7 @@ export function buildWarnings(
   const out = [...plan.warnings];
   if (sample) out.push(...buildSampleWarnings(sample.sql ?? plan.sql, sample.rows, sample.baseRowCount));
   if (!health) return out;
+  out.push(...buildMethodFitWarnings(sample?.sql ?? plan.sql, health));
   const sqlLower = plan.sql.toLowerCase();
   for (const col of health.columns) {
     const used =

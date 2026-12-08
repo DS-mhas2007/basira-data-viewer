@@ -72,3 +72,26 @@ describe("buildSampleWarnings", () => {
     expect(buildSampleWarnings("SELECT city, avg(x) AS m FROM t GROUP BY city", [{ city: "a", m: 3 }], 100)).toEqual([]);
   });
 });
+
+import { buildMethodFitWarnings } from "./evidence";
+
+describe("buildMethodFitWarnings", () => {
+  const col = (name: string, distinctCount: number) => ({
+    name, type: "BIGINT", isNumeric: true, nullCount: 0, nullRatio: 0, distinctCount,
+    min: 0, max: 9, median: 1, typeMismatchCount: 0,
+  });
+  const health = { columns: [col("customer_id", 500), col("price", 80), col("flag", 1)] } as unknown as HealthReport;
+  it("flags averaging an id-like column", () => {
+    expect(buildMethodFitWarnings("SELECT AVG(customer_id) FROM t", health)[0]).toContain("معرّفاً");
+    expect(buildMethodFitWarnings('SELECT sum("customer_id") FROM t', health)).toHaveLength(1);
+  });
+  it("does not flag real measures", () => {
+    expect(buildMethodFitWarnings("SELECT AVG(price) FROM t", health)).toEqual([]);
+  });
+  it("flags correlation with a constant column", () => {
+    expect(buildMethodFitWarnings("SELECT corr(price, flag) FROM t", health)[0]).toContain("ثابت");
+  });
+  it("is silent without a health report", () => {
+    expect(buildMethodFitWarnings("SELECT AVG(customer_id) FROM t", null)).toEqual([]);
+  });
+});
