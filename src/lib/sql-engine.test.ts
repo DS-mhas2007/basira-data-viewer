@@ -526,6 +526,8 @@ describe("chart drill-down SQL on the real engine", () => {
     const stacked = q(buildSql(info, { ...(cfg as object), kind: "stacked", series: "kind" } as never));
     expect(stacked.length).toBeGreaterThan(0);
     expect(stacked.some((r) => r["label"] === "c")).toBe(false);
+    const tree = q(buildSql(info, { ...(cfg as object), kind: "treemap", x: "region", series: "city", drill: undefined } as never));
+    expect(tree.length).toBeGreaterThan(0);
     const timed = q(buildSql(info, { ...(cfg as object), kind: "line", x: "day", bucket: "month" } as never));
     expect(timed.reduce((s, r) => s + Number(r["value"]), 0)).toBe(7);
   });

@@ -164,6 +164,7 @@ export const SERIES_KINDS: ChartKind[] = [
   "area",
   "stacked",
   "heatmap",
+  "treemap",
 ];
 
 /** هل يُطبَّق تقسيم السلاسل فعلاً لهذا الإعداد؟ */

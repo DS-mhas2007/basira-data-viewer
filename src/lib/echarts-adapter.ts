@@ -116,7 +116,7 @@ export function buildEChartsOption(requested: ChartConfig, points: ChartPoint[])
   }
 
   const hasSeries = points.some((point) => point.series !== undefined);
-  if (hasSeries && SERIES_KINDS.includes(config.kind)) {
+  if (hasSeries && config.kind !== "treemap" && SERIES_KINDS.includes(config.kind)) {
     return buildSeriesOption(config, points, option, colors, {
       axisLine,
       axisLabel,
@@ -237,11 +237,13 @@ export function buildEChartsOption(requested: ChartConfig, points: ChartPoint[])
         right: 8,
         top: 8,
         bottom: 8,
-        data: points.map((point, index) => ({
-          name: point.label,
-          value: point.value,
-          itemStyle: { color: colors[index % colors.length] },
-        })),
+        data: hasSeries
+          ? nestedTreemapData(points, colors)
+          : points.map((point, index) => ({
+              name: point.label,
+              value: point.value,
+              itemStyle: { color: colors[index % colors.length] },
+            })),
         label: {
           show: true,
           formatter: (params: { name?: unknown; value?: unknown }) =>
@@ -893,4 +895,37 @@ export function decorateAxes<T extends Record<string, unknown>>(option: T, confi
     containLabel: true,
   };
   return out as T;
+}
+
+interface TreemapNode {
+  name: string;
+  value?: number;
+  itemStyle: { color: string };
+  children?: TreemapNode[];
+}
+
+/**
+ * شجاعي بمستويين: الفئة (x) أباً والسلسلة أبناً. الخلايا الفارغة تُحذف ولا تُرسم صفراً،
+ * ولون كل أب يظلّل أبناءه بلون موحد حتى يبقى الانتماء مقروءاً.
+ */
+export function nestedTreemapData(points: ChartPoint[], colors: string[]): TreemapNode[] {
+  const parents = new Map<string, TreemapNode>();
+  for (const point of points) {
+    if (point.series === undefined || !Number.isFinite(point.value)) continue;
+    let parent = parents.get(point.label);
+    if (!parent) {
+      parent = {
+        name: point.label,
+        itemStyle: { color: colors[parents.size % colors.length]! },
+        children: [],
+      };
+      parents.set(point.label, parent);
+    }
+    parent.children!.push({
+      name: point.series,
+      value: point.value,
+      itemStyle: { color: parent.itemStyle.color },
+    });
+  }
+  return [...parents.values()].filter((node) => (node.children?.length ?? 0) > 0);
 }
