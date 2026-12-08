@@ -162,6 +162,7 @@ import {
   readProjectFile,
   saveProjectSession,
   saveProjectSourceFile,
+  compareRestoredFingerprint,
   saveSession,
   type WorkspaceSession,
 } from "@/lib/workspace-store";
@@ -1219,6 +1220,15 @@ function Index() {
       setPinned(session.pinned);
       setTableInfo(info);
       void runHealth(info);
+      if (session.pinned.length > 0) {
+        const restoredFp = await duckdb.computeOutputFingerprint().catch(() => null);
+        if (compareRestoredFingerprint(session.outputFingerprint, restoredFp) === "mismatch") {
+          toast.warning("البيانات بعد الاستعادة تختلف عن وقت الحفظ", {
+            description: "قد لا تطابق الاستنتاجات المثبّتة البيانات الحالية؛ أعد تشغيلها قبل الاعتماد عليها.",
+            duration: 12000,
+          });
+        }
+      }
       setSavedAt(session.savedAt);
       toast.success(label, {
         description: `${session.file.fileName} · ${session.cleanSteps.length} خطوة تنظيف · ${session.pinned.length} استنتاج`,
@@ -1248,8 +1258,17 @@ function Index() {
   useEffect(() => {
     if (!data || !sheet || !tableInfo) return;
     setSaving(true);
-    const id = setTimeout(() => {
-      const snapshot = { file: data, sheet, cleanSteps, pinned };
+    let cancelled = false;
+    const id = setTimeout(async () => {
+      const outputFingerprint = await duckdb.computeOutputFingerprint().catch(() => null);
+      if (cancelled) return;
+      const snapshot = {
+        file: data,
+        sheet,
+        cleanSteps,
+        pinned,
+        ...(outputFingerprint ? { outputFingerprint } : {}),
+      };
       void Promise.all([
         saveSession(snapshot),
         activeMizyaProject
@@ -1260,7 +1279,10 @@ function Index() {
         if (legacySaved || projectSaved) setSavedAt(Date.now());
       });
     }, 900);
-    return () => clearTimeout(id);
+    return () => {
+      cancelled = true;
+      clearTimeout(id);
+    };
   }, [data, sheet, tableInfo, cleanSteps, pinned, activeMizyaProject]);
 
   return (

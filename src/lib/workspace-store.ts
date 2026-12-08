@@ -150,6 +150,8 @@ export interface WorkspaceSession {
   sheet: string;
   cleanSteps: CleanStep[];
   pinned: PinnedInsight[];
+  /** بصمة الناتج وقت الحفظ؛ تُقارن عند الاستعادة لكشف استنتاجات مثبّتة لم تعد تطابق البيانات. */
+  outputFingerprint?: string;
 }
 
 function openDb(): Promise<IDBDatabase> {
@@ -398,5 +400,16 @@ export async function readProjectFile(file: File): Promise<WorkspaceSession> {
     sheet: s.sheet ?? s.file.sheetNames[0] ?? "",
     cleanSteps: s.cleanSteps ?? [],
     pinned: s.pinned ?? [],
+    ...(typeof s.outputFingerprint === "string" ? { outputFingerprint: s.outputFingerprint } : {}),
   };
+}
+export type RestoreFingerprintCheck = "match" | "mismatch" | "unknown";
+
+/** يقارن بصمة الناتج المحفوظة ببصمة الناتج بعد الاستعادة. unknown عند غياب أحدهما. */
+export function compareRestoredFingerprint(
+  saved: string | undefined,
+  current: string | null | undefined,
+): RestoreFingerprintCheck {
+  if (!saved || !current) return "unknown";
+  return saved === current ? "match" : "mismatch";
 }
