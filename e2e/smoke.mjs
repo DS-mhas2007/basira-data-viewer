@@ -1,6 +1,7 @@
 /*
- * Smoke test for the main user flow, existing regressions, and privacy-ledger copy.
- * Run after starting the Vite dev server as documented in the repository workflow.
+ * Full browser smoke suite for Basira: guides, imports, project switching,
+ * privacy ledger, responsive UI, error handling and deterministic PDF fixtures.
+ * Performance values are diagnostic samples, not pass/fail budgets.
  */
 import { chromium } from "playwright";
 import { readFile, writeFile } from "node:fs/promises";
@@ -29,84 +30,155 @@ async function newPage(browser, viewport, { blockCdn = false } = {}) {
   return page;
 }
 async function waitForWorkspaceReady(page) {
-  const projectSelect = page.getByRole("combobox", { name: "المشروع النشط" });
-  await projectSelect.waitFor({ state: "visible", timeout: 20_000 });
-  await page.waitForFunction(() => { const select = document.querySelector('select[aria-label="المشروع النشط"]'); return select instanceof HTMLSelectElement && !select.disabled && select.options.length > 0; }, null, { timeout: 30_000 });
-  return projectSelect;
+  const select = page.getByRole("combobox", { name: "المشروع النشط" });
+  await select.waitFor({ state: "visible", timeout: 20_000 });
+  await page.waitForFunction(() => { const element = document.querySelector('select[aria-label="المشروع النشط"]'); return element instanceof HTMLSelectElement && !element.disabled && element.options.length > 0; }, null, { timeout: 30_000 });
+  return select;
+}
+async function loadSample(page, name = "تحميل عينة مبيعات متجر إلكتروني") {
+  await page.getByRole("button", { name }).click();
+  await page.getByRole("heading", { name: "سجل مصدر البيانات" }).waitFor({ timeout: 30_000 });
+  await page.getByRole("button", { name: "سجل المصدر" }).click();
 }
 const browser = await chromium.launch();
 try {
-  const page = await newPage(browser, { width: 1366, height: 800 });
-  await page.goto(`${BASE}/?tool=quality`, { waitUntil: "networkidle" });
-  await waitForWorkspaceReady(page);
-  await page.getByRole("button", { name: "تحميل عينة الموارد البشرية والرواتب" }).click();
-  await page.getByRole("heading", { name: "سجل مصدر البيانات" }).waitFor({ timeout: 30_000 });
-  await page.getByRole("button", { name: "سجل المصدر" }).click();
-  await page.getByRole("heading", { name: "جودة البيانات" }).first().waitFor({ timeout: 90_000 });
-  check("sample import opens the requested quality section", true);
+  // 0) Guides and deep links must lead to their advertised tools.
+  {
+    const page = await newPage(browser, { width: 1366, height: 800 });
+    await page.goto(`${BASE}/guide/missing-values`, { waitUntil: "networkidle" });
+    const qualityHref = await page.getByRole("link", { name: /افتح تنظيف القيم المفقودة/ }).getAttribute("href");
+    check("missing-values guide points to quality tool", !!qualityHref?.includes("tool=quality"));
+    await page.goto(`${BASE}/guide/sql-basics`, { waitUntil: "networkidle" });
+    const askHref = await page.getByRole("link", { name: /اسأل MIZYAi عن استعلام التحليل/ }).getAttribute("href");
+    check("SQL guide opens Ask with a starter prompt", !!askHref?.includes("tool=ask") && !!askHref?.includes("prompt="));
+    await page.goto(`${BASE}/guide`, { waitUntil: "networkidle" });
+    check("guide library renders", await page.getByRole("heading", { name: /مكتبة الأدلة/ }).first().isVisible());
+    await page.goto(`${BASE}/?tool=quality`, { waitUntil: "networkidle" });
+    await waitForWorkspaceReady(page);
+    await loadSample(page, "تحميل عينة الموارد البشرية والرواتب");
+    const quality = page.getByRole("heading", { name: "جودة البيانات" }).first();
+    await quality.waitFor({ timeout: 90_000 });
+    check("quality deep-link opens after sample import", await quality.isVisible());
+    const askPage = await newPage(browser, { width: 1366, height: 800 });
+    const prompt = "حلّل بياناتي واشرح استعلام SQL المناسب.";
+    await askPage.goto(`${BASE}/?tool=ask&prompt=${encodeURIComponent(prompt)}`, { waitUntil: "networkidle" });
+    await waitForWorkspaceReady(askPage);
+    await loadSample(askPage, "تحميل عينة الموارد البشرية والرواتب");
+    const askHeading = askPage.getByRole("heading", { name: "محلل MIZYAi" }).first();
+    await askHeading.waitFor({ timeout: 90_000 });
+    const composer = askPage.getByPlaceholder("اسأل عن بياناتك أو اطلب تحليلاً أو رسماً أو تنظيفاً…");
+    const question = askPage.getByText(prompt).first();
+    const login = askPage.getByRole("link", { name: "تسجيل الدخول" });
+    const outcome = await Promise.race([login.waitFor({ state: "visible", timeout: 30_000 }).then(() => "login").catch(() => null), question.waitFor({ state: "visible", timeout: 30_000 }).then(() => "chat").catch(() => null)]);
+    if (outcome === "login") check("Ask deep-link preserves prompt at login gate", new URL(askPage.url()).searchParams.get("prompt") === prompt);
+    else if (outcome === "chat") check("Ask deep-link opens unified composer", await composer.isVisible());
+    else check("Ask reaches chat or login gate", false);
+    check("unified analysis has no legacy tabs", await askPage.locator('[role="tab"]').count() === 0);
+    await askPage.close();
+    await page.close();
+  }
 
-  const askPage = await newPage(browser, { width: 1366, height: 800 });
-  await askPage.goto(`${BASE}/?tool=ask&prompt=${encodeURIComponent("حلّل بياناتي واشرح استعلام SQL المناسب.")}`, { waitUntil: "networkidle" });
-  await waitForWorkspaceReady(askPage);
-  await askPage.getByRole("button", { name: "تحميل عينة الموارد البشرية والرواتب" }).click();
-  await askPage.getByRole("heading", { name: "سجل مصدر البيانات" }).waitFor({ timeout: 30_000 });
-  await askPage.getByRole("button", { name: "سجل المصدر" }).click();
-  const askHeading = askPage.getByRole("heading", { name: "محلل MIZYAi" }).first();
-  await askHeading.waitFor({ timeout: 90_000 });
-  const composer = askPage.getByPlaceholder("اسأل عن بياناتك أو اطلب تحليلاً أو رسماً أو تنظيفاً…");
-  const initialQuestion = askPage.getByText("حلّل بياناتي واشرح استعلام SQL المناسب.").first();
-  const loginLink = askPage.getByRole("link", { name: "تسجيل الدخول" });
-  const outcome = await Promise.race([loginLink.waitFor({ state: "visible", timeout: 30_000 }).then(() => "login").catch(() => null), initialQuestion.waitFor({ state: "visible", timeout: 30_000 }).then(() => "chat").catch(() => null)]);
-  check("ask deep-link reaches chat or login gate", outcome === "chat" || outcome === "login");
-  if (outcome === "chat") check("unified chat composer is visible", await composer.isVisible());
-  await askPage.close();
-  await page.close();
+  // 1) Core desktop flow, projects, privacy ledger, and performance measurement.
+  {
+    const page = await newPage(browser, { width: 1366, height: 800 });
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    const projects = await waitForWorkspaceReady(page);
+    await page.getByRole("textbox", { name: "اسم المشروع الجديد" }).fill("MIZYA E2E Project A");
+    await page.getByRole("button", { name: "إنشاء" }).click();
+    await projects.selectOption({ label: "MIZYA E2E Project A" });
+    const projectA = await projects.inputValue();
+    await page.getByRole("textbox", { name: "اسم المشروع الجديد" }).fill("MIZYA E2E Project B");
+    await page.getByRole("button", { name: "إنشاء" }).click();
+    await projects.selectOption({ label: "MIZYA E2E Project B" });
+    await projects.selectOption(projectA);
+    check("create and switch projects", await projects.inputValue() === projectA);
 
-  const main = await newPage(browser, { width: 1366, height: 800 });
-  await main.goto(BASE, { waitUntil: "networkidle" });
-  const projectSelect = await waitForWorkspaceReady(main);
-  await main.getByRole("textbox", { name: "اسم المشروع الجديد" }).fill("MIZYA E2E Project A");
-  await main.getByRole("button", { name: "إنشاء" }).click();
-  await projectSelect.selectOption({ label: "MIZYA E2E Project A" });
-  const projectA = await projectSelect.inputValue();
-  await main.getByRole("textbox", { name: "اسم المشروع الجديد" }).fill("MIZYA E2E Project B");
-  await main.getByRole("button", { name: "إنشاء" }).click();
-  await projectSelect.selectOption({ label: "MIZYA E2E Project B" });
-  await projectSelect.selectOption(projectA);
-  check("create and switch projects", await projectSelect.inputValue() === projectA);
+    await page.evaluate(() => performance.mark("basira-e2e-import-start"));
+    await page.getByRole("button", { name: "تحميل عينة مبيعات متجر إلكتروني" }).click();
+    await page.getByRole("heading", { name: "سجل مصدر البيانات" }).waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "سجل المصدر" }).click();
+    const ready = page.getByText("بياناتك أصبحت مساحة للاكتشاف.").first();
+    await ready.waitFor({ timeout: 90_000 });
+    check("sample import reaches discovery", await ready.isVisible());
+    check("loaded sample row count is shown", await page.getByText(/^10,000$/).first().isVisible().catch(() => false));
 
-  await main.evaluate(() => performance.mark("basira-e2e-import-start"));
-  await main.getByText("مبيعات متجر إلكتروني").first().click();
-  await main.getByRole("button", { name: "سجل المصدر" }).click();
-  const discovery = main.getByText("بياناتك أصبحت مساحة للاكتشاف.").first();
-  await discovery.waitFor({ timeout: 90_000 });
-  check("sample import reaches discovery", await discovery.isVisible());
-  const perf = await main.evaluate(() => {
-    performance.mark("basira-e2e-import-ready");
-    const durationMs = performance.measure("basira-e2e-import", "basira-e2e-import-start", "basira-e2e-import-ready").duration;
-    const resourceTransferBytes = performance.getEntriesByType("resource").filter((entry) => entry instanceof PerformanceResourceTiming).reduce((sum, entry) => sum + entry.transferSize, 0);
-    return { scenario: "sample-import-to-discovery", durationMs: Math.round(durationMs), resourceTransferBytes, capturedAt: new Date().toISOString(), note: "Diagnostic only; no universal performance budget is asserted." };
-  });
-  await writeFile(process.env.PERF_OUT ?? "/tmp/basira-e2e-performance.json", JSON.stringify(perf, null, 2));
-  console.log(`PERF  ${JSON.stringify(perf)}`);
-  await main.getByRole("button", { name: "سجل حركة الشبكة المرصودة" }).click();
-  const dialog = main.getByRole("dialog");
-  await dialog.getByText("سجل حركة الشبكة المرصودة").waitFor({ state: "visible" });
-  const ledgerCopy = await dialog.innerText();
-  check("ledger communicates observed-traffic limitations", ledgerCopy.includes("مجموع أجسام الطلبات المرصودة") && ledgerCopy.includes("لا يثبت أن الملف لم يُرفع"));
-  await dialog.getByRole("button", { name: "إغلاق" }).click();
+    const perf = await page.evaluate(() => {
+      performance.mark("basira-e2e-import-ready");
+      const durationMs = performance.measure("basira-e2e-import", "basira-e2e-import-start", "basira-e2e-import-ready").duration;
+      const resourceTransferBytes = performance.getEntriesByType("resource").filter((entry) => entry instanceof PerformanceResourceTiming).reduce((sum, entry) => sum + entry.transferSize, 0);
+      return { scenario: "sample-import-to-discovery", durationMs: Math.round(durationMs), resourceTransferBytes, capturedAt: new Date().toISOString(), note: "Diagnostic only; no universal performance budget is asserted." };
+    });
+    await writeFile(process.env.PERF_OUT ?? "/tmp/basira-e2e-performance.json", JSON.stringify(perf, null, 2));
+    console.log(`PERF  ${JSON.stringify(perf)}`);
 
-  const reportButton = main.locator('[data-tour="export"]');
-  await reportButton.waitFor({ state: "visible", timeout: 30_000 });
-  await reportButton.click();
-  await main.getByRole("menuitem").filter({ hasText: "تقرير مخصص" }).click();
-  await main.getByRole("checkbox", { name: "صفحات الاستنتاجات" }).uncheck();
-  await main.getByRole("checkbox", { name: "مصفوفة التوصيات" }).uncheck();
-  await main.getByRole("button", { name: "توليد التقرير" }).click();
-  await main.locator("#basira-report-root").waitFor({ state: "visible", timeout: 30_000 });
-  const [download] = await Promise.all([main.waitForEvent("download", { timeout: 90_000 }), main.getByRole("button", { name: "تنزيل PDF" }).click()]);
-  await download.saveAs("/tmp/mizya-report-e2e.pdf");
-  await main.close();
+    await page.getByRole("button", { name: "سجل حركة الشبكة المرصودة" }).click();
+    const dialog = page.getByRole("dialog");
+    await dialog.getByText("سجل حركة الشبكة المرصودة").waitFor({ state: "visible" });
+    const ledger = await dialog.innerText();
+    check("ledger explains observed-request coverage only", ledger.includes("لا يشمل كل قنوات الشبكة") && ledger.includes("لا يثبت أن الملف لم يُرفع"));
+    await dialog.getByRole("button", { name: "إغلاق" }).click();
+
+    const export = page.locator('[data-tour="export"]');
+    await export.waitFor({ state: "visible", timeout: 30_000 });
+    await export.click();
+    await page.getByRole("menuitem").filter({ hasText: "تقرير مخصص" }).click();
+    await page.getByRole("checkbox", { name: "صفحات الاستنتاجات" }).uncheck();
+    await page.getByRole("checkbox", { name: "مصفوفة التوصيات" }).uncheck();
+    await page.getByRole("button", { name: "توليد التقرير" }).click();
+    await page.locator("#basira-report-root").waitFor({ state: "visible", timeout: 30_000 });
+    const [download] = await Promise.all([page.waitForEvent("download", { timeout: 90_000 }), page.getByRole("button", { name: "تنزيل PDF" }).click()]);
+    await download.saveAs("/tmp/mizya-report-e2e.pdf");
+    await page.close();
+  }
+
+  // 2) Mobile layout keeps the primary workspace usable.
+  {
+    const page = await newPage(browser, { width: 390, height: 844 });
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    await waitForWorkspaceReady(page);
+    check("mobile workspace has no horizontal overflow", await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    await page.close();
+  }
+
+  // 3) Blocking the DuckDB CDN surfaces a recoverable engine error instead of hanging.
+  {
+    const page = await newPage(browser, { width: 1366, height: 800 }, { blockCdn: true });
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    await waitForWorkspaceReady(page);
+    await page.getByRole("button", { name: "تحميل عينة مبيعات متجر إلكتروني" }).click();
+    await page.getByRole("heading", { name: "سجل مصدر البيانات" }).waitFor({ timeout: 30_000 });
+    await page.getByRole("button", { name: "سجل المصدر" }).click();
+    const failure = page.getByText(/DuckDB|المحرك|تعذّر|تعذر/).first();
+    await failure.waitFor({ timeout: 45_000 });
+    check("blocked DuckDB CDN shows recoverable error", await failure.isVisible());
+    await page.close();
+  }
+
+  // 4) Existing deterministic dense PDF fixture remains part of the browser suite.
+  {
+    const page = await newPage(browser, { width: 1366, height: 900 });
+    await page.goto(BASE, { waitUntil: "networkidle" });
+    await page.evaluate(async () => {
+      const { mountDenseReportFixture } = await import("/e2e/fixtures/dense-report.tsx");
+      const shell = document.createElement("div");
+      shell.style.cssText = "position:fixed;left:-10000px;top:0;width:794px;pointer-events:none;";
+      document.body.appendChild(shell);
+      window.__mizyaDensePdfRoot = mountDenseReportFixture(shell);
+    });
+    await page.waitForFunction(() => { const root = document.querySelector("[data-pdf-page]"); return root && root.querySelectorAll("[data-pdf-page]").length >= 10; }, null, { timeout: 60_000 });
+    const result = await page.evaluate(async () => {
+      const root = document.querySelector("[data-pdf-page]")?.parentElement;
+      if (!root) throw new Error("dense-report-root-missing");
+      const { buildReportPdf } = await import("/src/lib/pdf-report.ts");
+      const blob = await buildReportPdf(root);
+      const bytes = new Uint8Array(await blob.arrayBuffer());
+      let raw = "";
+      for (const byte of bytes) raw += String.fromCharCode(byte);
+      return { size: bytes.length, header: raw.startsWith("%PDF-"), imageObjects: (raw.match(/\/Subtype\s*\/Image/g) ?? []).length, vectorPaths: (raw.match(/\b(m|l|c|h)\s/g) ?? []).length };
+    });
+    check("dense PDF fixture exports readable PDF content", result.header && result.size > 1_000 && result.vectorPaths > 0, JSON.stringify(result));
+    await page.close();
+  }
 } catch (error) {
   console.error(error);
   failed++;
