@@ -64,16 +64,14 @@ export function WorkspaceSidebar({
         ) : (
           <div className="min-w-0 space-y-1.5">
             <MizyaLockup className="h-11 w-auto max-w-full" />
-            <p className="truncate text-[11px] leading-none text-muted-foreground">
-              تحليل البيانات محلياً
-            </p>
+            <p className="truncate text-[11px] leading-none text-muted-foreground">تحليل البيانات محلياً</p>
           </div>
         )}
       </SidebarHeader>
 
       <SidebarContent className="px-1 py-2">
         {(["main", "tools"] as const).map((group) => {
-          const items = sections.filter((s) => (s.group ?? "main") === group);
+          const items = sections.filter((section) => (section.group ?? "main") === group);
           if (items.length === 0) return null;
           return (
             <SidebarGroup key={group}>
@@ -82,21 +80,19 @@ export function WorkspaceSidebar({
               )}
               <SidebarGroupContent>
                 <SidebarMenu>
-                  {items.map((s) => (
-                    <SidebarMenuItem key={s.id} data-tour-nav={s.id}>
+                  {items.map((section) => (
+                    <SidebarMenuItem key={section.id} data-tour-nav={section.id}>
                       <SidebarMenuButton
-                        isActive={activeId === s.id}
-                        disabled={!s.enabled}
-                        tooltip={s.label}
-                        onClick={() => s.enabled && onNavigate(s.id)}
+                        isActive={activeId === section.id}
+                        disabled={!section.enabled}
+                        tooltip={section.label}
+                        onClick={() => section.enabled && onNavigate(section.id)}
                         className="gap-2.5 rounded-xl transition-colors duration-200 data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary disabled:opacity-40"
                       >
-                        <MIZYAiNavIcon id={s.id} fallback={s.icon} className="size-4" />
-                        <span className="truncate">{s.label}</span>
-                        {s.hint && !collapsed && (
-                          <span className="ms-auto font-mono text-[10px] text-muted-foreground">
-                            {s.hint}
-                          </span>
+                        <MIZYAiNavIcon id={section.id} fallback={section.icon} className="size-4" />
+                        <span className="truncate">{section.label}</span>
+                        {section.hint && !collapsed && (
+                          <span className="ms-auto font-mono text-[10px] text-muted-foreground">{section.hint}</span>
                         )}
                       </SidebarMenuButton>
                     </SidebarMenuItem>
@@ -112,9 +108,7 @@ export function WorkspaceSidebar({
             <SidebarGroupLabel>الملف الحالي</SidebarGroupLabel>
             <SidebarGroupContent>
               <div className="mx-2 space-y-2 rounded-xl border border-border/60 bg-background/40 px-3 py-3">
-                <p dir="auto" className="truncate text-xs font-medium">
-                  {fileName}
-                </p>
+                <p dir="auto" className="truncate text-xs font-medium">{fileName}</p>
                 <div className="flex items-center gap-3 font-mono text-[11px] text-muted-foreground">
                   <span>{(rowCount ?? 0).toLocaleString("en-US")} صف</span>
                   <span className="text-border">|</span>
@@ -135,26 +129,19 @@ export function WorkspaceSidebar({
           className="mb-2 flex w-full items-center gap-2 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-primary transition hover:border-primary/40 hover:bg-primary/10"
         >
           <BookOpen className="size-4 shrink-0" strokeWidth={2} />
-          {!collapsed && (
-            <span className="text-start text-[11px] font-semibold">مكتبة الأدلة والشروحات</span>
-          )}
+          {!collapsed && <span className="text-start text-[11px] font-semibold">مكتبة الأدلة والشروحات</span>}
         </Link>
         <PrivacyLedger>
           <button
             type="button"
-            title="اعرض سجل الخصوصية"
+            title="اعرض سجل حركة الشبكة المرصودة"
             className="flex w-full items-center gap-2 rounded-xl bg-accent/10 px-3 py-2 text-accent transition hover:bg-accent/15"
           >
             <ShieldCheck className="size-4 shrink-0" strokeWidth={2} />
-            {!collapsed && (
-              <span className="text-start text-[11px] leading-tight">
-                ملفك لا يُرفع — تحقّق بنفسك
-              </span>
-            )}
+            {!collapsed && <span className="text-start text-[11px] leading-tight">سجل حركة الشبكة المرصودة</span>}
           </button>
         </PrivacyLedger>
       </SidebarFooter>
     </Sidebar>
   );
 }
-import { AdminLink } from "@/components/AdminLink";

@@ -36,6 +36,7 @@ jobs:
         run: node e2e/smoke.mjs
         env:
           BASE_URL: http://127.0.0.1:5199
+          PERF_OUT: /tmp/basira-e2e-performance.json
       - name: Run accessibility scan (axe-core, critical/serious only)
         run: |
           npm install --prefix "$RUNNER_TEMP/axe" --no-save --no-package-lock axe-core@4.10.2
@@ -56,6 +57,6 @@ jobs:
             /tmp/mizya-report-dense-chart-page.png
             /tmp/mizya-report-workspace-e2e.pdf
             /tmp/mizya-report-workspace-chart-page.png
+            /tmp/basira-e2e-performance.json
           if-no-files-found: warn
           retention-days: 7
-

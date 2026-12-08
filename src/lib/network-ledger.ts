@@ -1,9 +1,7 @@
 /**
- * سجل الخصوصية: يسجّل (في ذاكرة المتصفح فقط) كل طلب شبكة صادر من الصفحة:
- * الوجهة، الطريقة، وحجم الجسم المُرسَل. يُستخدم لإثبات أن الملف الأصلي لم يُرفع.
- * لا يخزّن محتوى الطلبات إطلاقاً — فقط الأحجام.
+ * سجل مساعد لحركة الشبكة المرصودة من الصفحة. لا يخزّن محتوى الطلبات، ولا يغطي
+ * كل قنوات المتصفح أو الاتصالات الصادرة من الخادم؛ لذلك لا يثبت عدم رفع الملف.
  */
-
 export type LedgerCategory = "engine" | "account" | "server" | "other";
 
 export interface LedgerEntry {
@@ -36,21 +34,19 @@ let version = 0;
 
 function emit() {
   version++;
-  for (const l of listeners) l();
+  for (const listener of listeners) listener();
 }
 
 export function subscribeLedger(cb: () => void) {
   listeners.add(cb);
-  return () => {
-    listeners.delete(cb);
-  };
+  return () => listeners.delete(cb);
 }
 export const getLedgerVersion = () => version;
 export const getLedgerEntries = () => entries;
 export const getLedgerFileBytes = () => fileBytes;
 
 export function setLedgerFileBytes(bytes: number) {
-  fileBytes = Math.max(0, bytes);
+  fileBytes = Number.isFinite(bytes) ? Math.max(0, bytes) : 0;
   emit();
 }
 
@@ -75,8 +71,8 @@ export function bodyBytes(body: unknown): number {
     return new TextEncoder().encode(body.toString()).length;
   if (typeof FormData !== "undefined" && body instanceof FormData) {
     let total = 0;
-    for (const [k, v] of body.entries())
-      total += k.length + (typeof v === "string" ? new TextEncoder().encode(v).length : v.size);
+    for (const [key, value] of body.entries())
+      total += key.length + (typeof value === "string" ? new TextEncoder().encode(value).length : value.size);
     return total;
   }
   return -1;
@@ -94,16 +90,18 @@ export function record(
   } catch {
     return;
   }
-  const e: LedgerEntry = {
-    id: ++counter,
-    at: Date.now(),
-    method: method.toUpperCase(),
-    host: url.host,
-    path: url.pathname,
-    category: classifyUrl(url, origin),
-    bytes,
-  };
-  entries = [...entries.slice(-(MAX_ENTRIES - 1)), e];
+  entries = [
+    ...entries.slice(-(MAX_ENTRIES - 1)),
+    {
+      id: ++counter,
+      at: Date.now(),
+      method: method.toUpperCase(),
+      host: url.host,
+      path: url.pathname,
+      category: classifyUrl(url, origin),
+      bytes,
+    },
+  ];
   emit();
 }
 
@@ -113,62 +111,61 @@ export function summarize(list: LedgerEntry[]): LedgerSummary {
   let unknownSize = 0;
   let maxBytes = 0;
   let totalBytes = 0;
-  for (const e of list) {
-    byCategory[e.category]++;
-    if (e.bytes > 0) {
+  for (const entry of list) {
+    byCategory[entry.category]++;
+    if (entry.bytes > 0) {
       withBody++;
-      totalBytes += e.bytes;
-      if (e.bytes > maxBytes) maxBytes = e.bytes;
-    } else if (e.bytes < 0) unknownSize++;
+      totalBytes += entry.bytes;
+      maxBytes = Math.max(maxBytes, entry.bytes);
+    } else if (entry.bytes < 0) unknownSize++;
   }
   return { requests: list.length, withBody, unknownSize, maxBytes, totalBytes, byCategory };
 }
 
-/** هل يمكن الجزم بأن الملف لم يُرسَل كاملاً؟ (لا طلب بجسم بحجم الملف أو أكبر، ولا طلب بحجم مجهول) */
-export function fileStayedLocal(s: LedgerSummary, file: number): boolean {
-  if (file <= 0) return false;
-  return s.unknownSize === 0 && s.maxBytes < file * 0.9;
+/** مؤشر محدود للطلبات المرصودة فقط، وليس إثباتاً شاملاً لعدم رفع الملف. */
+export function observedBodiesBelowFileSize(s: LedgerSummary, file: number): boolean {
+  if (!Number.isFinite(file) || file <= 0 || s.unknownSize > 0) return false;
+  return s.totalBytes < file * 0.9;
 }
 
 export function installNetworkLedger() {
   if (installed || typeof window === "undefined") return;
   installed = true;
-
-  const origFetch = window.fetch.bind(window);
+  const originalFetch = window.fetch.bind(window);
   window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     try {
-      const isReq = typeof Request !== "undefined" && input instanceof Request;
-      const url = isReq ? input.url : String(input);
-      const method = init?.method ?? (isReq ? input.method : "GET");
+      const isRequest = typeof Request !== "undefined" && input instanceof Request;
+      const url = isRequest ? input.url : String(input);
+      const method = init?.method ?? (isRequest ? input.method : "GET");
       const bytes =
         init?.body !== undefined
           ? bodyBytes(init.body)
-          : isReq && method.toUpperCase() !== "GET" && method.toUpperCase() !== "HEAD"
+          : isRequest && !["GET", "HEAD"].includes(method.toUpperCase())
             ? -1
             : 0;
       record(method, url, bytes);
     } catch {
-      /* السجل لا يجب أن يكسر الطلب أبداً */
+      /* لا ينبغي للسجل تعطيل الطلب. */
     }
-    return origFetch(input, init);
+    return originalFetch(input, init);
   };
 
   if (typeof navigator !== "undefined" && typeof navigator.sendBeacon === "function") {
-    const origBeacon = navigator.sendBeacon.bind(navigator);
+    const originalBeacon = navigator.sendBeacon.bind(navigator);
     navigator.sendBeacon = (url: string | URL, data?: BodyInit | null) => {
       try {
         record("POST", String(url), bodyBytes(data ?? null));
       } catch {
         /* تجاهل */
       }
-      return origBeacon(url, data);
+      return originalBeacon(url, data);
     };
   }
 
   if (typeof XMLHttpRequest !== "undefined") {
     const proto = XMLHttpRequest.prototype;
-    const origOpen = proto.open;
-    const origSend = proto.send;
+    const originalOpen = proto.open;
+    const originalSend = proto.send;
     const meta = new WeakMap<XMLHttpRequest, { method: string; url: string }>();
     proto.open = function (
       this: XMLHttpRequest,
@@ -177,16 +174,16 @@ export function installNetworkLedger() {
       ...rest: unknown[]
     ) {
       meta.set(this, { method, url: String(url) });
-      return (origOpen as (...a: unknown[]) => void).call(this, method, url, ...rest);
+      return (originalOpen as (...args: unknown[]) => void).call(this, method, url, ...rest);
     } as typeof proto.open;
     proto.send = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null) {
       try {
-        const m = meta.get(this);
-        if (m) record(m.method, m.url, bodyBytes(body ?? null));
+        const request = meta.get(this);
+        if (request) record(request.method, request.url, bodyBytes(body ?? null));
       } catch {
         /* تجاهل */
       }
-      return origSend.call(this, body);
+      return originalSend.call(this, body);
     };
   }
 }
