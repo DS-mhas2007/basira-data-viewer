@@ -43,6 +43,7 @@ import { assessMetricAlignmentFromLineage, validateMetricDefinition, normalizeMe
 import { loadProjectMetricDefinitions } from "@/lib/workspace-store";
 import { computeTransformationFingerprint } from "@/lib/transformation-fingerprint";
 import { compareCleaningExecutionAttestation } from "@/lib/cleaning-execution-attestation";
+import { claimLevel, type ClaimLevel } from "@/lib/evidence-claims";
 import { DEFAULT_METRIC_EVIDENCE_POLICY, evaluateUnifiedEvidence, type EvidenceCheck, type UnifiedEvidenceReport } from "@/lib/unified-evidence";
 import { buildMetricDriftEvidenceChecks } from "@/lib/metric-drift-evidence";
 import { runSqlJoinDiagnostics, type JoinCardinalityReport } from "@/lib/join-cardinality-diagnostics";
@@ -462,6 +463,7 @@ async function buildProjectMetricAlignments(
   status: "aligned" | "mismatch" | "insufficient-evidence";
   reasons: string[];
   evidence: UnifiedEvidenceReport;
+  claim: ClaimLevel;
 }>> {
   if (!projectId || !projectId.trim()) return [];
   const definitions = await loadProjectMetricDefinitions(projectId);
@@ -473,6 +475,7 @@ async function buildProjectMetricAlignments(
     status: "aligned" | "mismatch" | "insufficient-evidence";
     reasons: string[];
     evidence: UnifiedEvidenceReport;
+    claim: ClaimLevel;
   }> = [];
   let activeOutputFingerprint: string | null = null;
   try {
@@ -627,6 +630,10 @@ async function buildProjectMetricAlignments(
       status: evidence.status === "unsupported" ? "insufficient-evidence" : evidence.status,
       reasons: evidence.reasons,
       evidence,
+      claim: claimLevel({
+        unifiedStatus: evidence.status,
+        limitations: evidence.checks.filter((c) => c.status !== "aligned").length,
+      }),
     });
   }
   return results.slice(0, 5);

@@ -24,6 +24,7 @@ import { planAiQuery, type AiPlan } from "@/lib/ai-query.functions";
 import { metered } from "@/lib/ai-action";
 import { QuotaMeter } from "@/components/QuotaMeter";
 import { duckdb, type TableInfo } from "@/lib/duckdb-service";
+import { claimLevel, describeClaim } from "@/lib/evidence-claims";
 import {
   assessResultCompleteness,
   runValidatedQuery,
@@ -451,6 +452,12 @@ export function AskData({
                   </p>
                 ) : null;
               })()}
+
+              {t.rows.length > 0 && (
+                <p className="text-[11px] text-muted-foreground">
+                  {describeClaim(claimLevel({ limitations: t.evidence.warnings.length }))}
+                </p>
+              )}
 
               {t.rows.length === 0 ? (
                 <p className="text-sm text-muted-foreground">
