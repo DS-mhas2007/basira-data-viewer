@@ -41,6 +41,14 @@ export function applyPreset(config: ChartConfig, preset: ChartPreset): ChartConf
   return { ...config, ...pickStyle({ ...config, ...preset.style } as ChartConfig) };
 }
 
+/** يطبّق قالباً على كل عناصر لوحة تحمل `config`؛ لا يمس غير التنسيق ولا ترتيب العناصر. */
+export function applyPresetToBoard<T extends { config: ChartConfig }>(
+  widgets: readonly T[],
+  preset: ChartPreset,
+): T[] {
+  return widgets.map((w) => ({ ...w, config: applyPreset(w.config, preset) }));
+}
+
 function sanitizeStyle(style: unknown): Partial<ChartConfig> | null {
   // نعيد استخدام مُدقّق ملف الإعدادات (قائمة بيضاء) ثم نُبقي حقول التنسيق فقط.
   const parsed = parseChartConfigFile(

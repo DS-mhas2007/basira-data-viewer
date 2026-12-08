@@ -4,6 +4,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AnimatePresence, motion, type MotionStyle } from "framer-motion";
 
+import { applyPresetToBoard, loadPresets } from "@/lib/chart-presets";
 import {
   ArrowDown,
   ArrowUp,
@@ -549,6 +550,7 @@ function WidgetCard({
 
 export function DashboardBuilder({ tableInfo, boardKey, sourceKey }: Props) {
   const [widgets, setWidgets] = useState<BoardWidget[]>([]);
+  const [presets] = useState(() => loadPresets());
   const [nonce, setNonce] = useState(0);
 
   useEffect(() => {
@@ -633,6 +635,31 @@ export function DashboardBuilder({ tableInfo, boardKey, sourceKey }: Props) {
             <Plus className="size-3.5" strokeWidth={2} />
             ويدجت
           </Button>
+          {widgets.length > 0 && presets.length > 0 && (
+            <select
+              aria-label="تطبيق قالب تنسيق على كل اللوحة"
+              className="h-8 rounded-xl border border-white/10 bg-black/20 px-2 text-xs"
+              value=""
+              onChange={(e) => {
+                const preset = presets.find((p) => p.id === e.target.value);
+                if (!preset) return;
+                const previous = widgets;
+                persist(applyPresetToBoard(widgets, preset));
+                toast.success(`طُبّق قالب «${preset.name}» على ${widgets.length} ويدجت`, {
+                  description: "التنسيق فقط؛ الأعمدة والعناوين لم تتغير.",
+                  action: { label: "تراجع", onClick: () => persist(previous) },
+                  duration: 10000,
+                });
+              }}
+            >
+              <option value="">قالب لكل اللوحة…</option>
+              {presets.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          )}
           <Button
             type="button"
             size="sm"

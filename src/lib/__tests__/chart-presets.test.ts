@@ -62,3 +62,20 @@ describe("chart presets", () => {
     ).toEqual([]);
   });
 });
+
+import { applyPresetToBoard } from "@/lib/chart-presets";
+
+describe("applyPresetToBoard", () => {
+  it("styles every widget without touching columns, titles or order", () => {
+    const mk = (id: string, x: string) =>
+      ({ id, config: { kind: "bar", x, y: "v", agg: "SUM", title: id } }) as never;
+    const preset = { id: "p", name: "n", style: { palette: "warm" } } as never;
+    const out = applyPresetToBoard([mk("a", "c1"), mk("b", "c2")], preset) as unknown as {
+      id: string;
+      config: { x: string; title: string };
+    }[];
+    expect(out.map((w) => w.id)).toEqual(["a", "b"]);
+    expect(out.map((w) => w.config.x)).toEqual(["c1", "c2"]);
+    expect(out.map((w) => w.config.title)).toEqual(["a", "b"]);
+  });
+});
