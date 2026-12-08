@@ -1,1 +1,1 @@
-PLACEHOLDER
+import type {} from "./network-ledger";
