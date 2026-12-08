@@ -11,7 +11,7 @@ export interface LedgerEntry {
   host: string;
   path: string;
   category: LedgerCategory;
-  /** حجم الجسم بالبايت؛ 0 بلا جسم و-1 لحجم غير معروف. */
+  /** حجم الجسم المُرسَل بالبايت؛ 0 = بلا جسم؛ -1 = غير معروف. */
   bytes: number;
 }
 
@@ -142,7 +142,7 @@ export function installNetworkLedger() {
         : isRequest && !["GET", "HEAD"].includes(method.toUpperCase()) ? -1 : 0;
       record(method, url, bytes);
     } catch {
-      // لا ينبغي للسجل تعطيل الطلب.
+      /* لا ينبغي للسجل تعطيل الطلب. */
     }
     return originalFetch(input, init);
   };
