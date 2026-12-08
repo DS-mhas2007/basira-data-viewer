@@ -10,7 +10,7 @@ import {
 } from "@/components/ui/dialog";
 import { formatBytes } from "@/lib/parse-file";
 import {
-  fileStayedLocal,
+  observedBodiesBelowFileSize,
   getLedgerEntries,
   getLedgerFileBytes,
   getLedgerVersion,
@@ -26,13 +26,13 @@ const CATEGORY_LABEL: Record<LedgerCategory, string> = {
   other: "وجهات أخرى",
 };
 
-/** زر يفتح «سجل الخصوصية»: مؤشر محدود على الطلبات المرصودة من المتصفح، وليس تدقيقاً شاملاً لكل حركة البيانات. */
+/** مؤشر مساعد لحركة الشبكة المرصودة فقط، وليس إثباتاً شاملاً لعدم رفع الملف. */
 export function PrivacyLedger({ children }: { children: ReactNode }) {
   useSyncExternalStore(subscribeLedger, getLedgerVersion, getLedgerVersion);
   const entries = getLedgerEntries();
   const fileBytes = getLedgerFileBytes();
-  const s = summarize(entries);
-  const proven = fileStayedLocal(s, fileBytes);
+  const summary = summarize(entries);
+  const belowObserved = observedBodiesBelowFileSize(summary, fileBytes);
   const recent = [...entries].reverse().slice(0, 12);
 
   return (
@@ -41,44 +41,46 @@ export function PrivacyLedger({ children }: { children: ReactNode }) {
       <DialogContent dir="rtl" className="mz-glass-card mz-glass-card--dual max-w-xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
-            {proven ? (
+            {belowObserved ? (
               <ShieldCheck className="size-5 text-accent" />
             ) : (
               <ShieldAlert className="size-5 text-muted-foreground" />
             )}
-            سجل الخصوصية
+            سجل حركة الشبكة المرصودة
           </DialogTitle>
           <DialogDescription>
-            يرصد هذا السجل طلبات fetch وXMLHttpRequest وsendBeacon التي تمر عبر الصفحة. يعرض
-            الوجهات وأحجام الأجسام فقط، ولا يسجّل محتوى الطلبات. لا يشمل كل قنوات الشبكة التي يديرها
-            المتصفح. كما لا يرصد هذا السجل الاتصالات الصادرة من خادم MIZYAi إلى مزوّد النموذج؛ لذلك قد لا يظهر فيه اسم المزوّد أو حجم البيانات التي استلمها.
+            يرصد هذا السجل طلبات fetch وXMLHttpRequest وsendBeacon التي تمر عبر الصفحة. يعرض الوجهات
+            وأحجام الأجسام فقط، ولا يسجّل محتوى الطلبات. لا يشمل كل قنوات الشبكة التي يديرها المتصفح،
+            ولا الاتصالات من الخادم إلى مزوّد النموذج؛ لذا فهو ليس تدقيقاً شاملاً لرفع الملف.
           </DialogDescription>
         </DialogHeader>
 
         <div
-          className={`mz-glass-inset rounded-xl px-4 py-3 text-sm ${proven ? "border-[rgba(96,245,210,0.3)] text-primary" : "text-muted-foreground"}`}
+          className={`mz-glass-inset rounded-xl px-4 py-3 text-sm ${belowObserved ? "border-[rgba(96,245,210,0.3)] text-primary" : "text-muted-foreground"}`}
         >
           {fileBytes <= 0 ? (
-            "ارفع ملفاً لنقارن حجمه بما أُرسل فعلاً."
-          ) : proven ? (
+            "ارفع ملفاً لمقارنة حجمه بمجموع أجسام الطلبات المرصودة."
+          ) : belowObserved ? (
             <>
-              لم يظهر في الطلبات المرصودة جسم طلب بحجم ملفك ({formatBytes(fileBytes)}).{" "}
-              {s.maxBytes > 0
-                ? `أكبر جسم طلب مرصود حجمه ${formatBytes(s.maxBytes)}. هذه ملاحظة على الطلبات التي يرصدها السجل، وليست إثباتاً شاملاً لكل حركة الشبكة.`
-                : "لم يُرصد جسم طلب في القنوات التي يتابعها السجل."}
+              مجموع أجسام الطلبات المرصودة أقل بوضوح من حجم الملف ({formatBytes(fileBytes)}).{" "}
+              {summary.maxBytes > 0
+                ? `المجموع المرصود ${formatBytes(summary.totalBytes)}، وأكبر جسم ${formatBytes(summary.maxBytes)}. هذا مؤشر محدود للقنوات التي يرصدها المتصفح فقط، ولا يثبت أن الملف لم يُرفع عبر قناة أخرى.`
+                : "لم يُرصد جسم طلب في القنوات التي يتابعها السجل؛ هذا لا يثبت غياب الإرسال عبر قنوات أخرى."}
             </>
           ) : (
             <>
-              لا نستطيع الجزم الآن:{" "}
-              {s.unknownSize > 0 ? "بعض الطلبات حجمها غير معروف." : "أحد الطلبات قريب من حجم ملفك."}
+              لا يمكن الاستنتاج من السجل وحده: {" "}
+              {summary.unknownSize > 0
+                ? "هناك طلب واحد أو أكثر بحجم غير معروف."
+                : "مجموع أجسام الطلبات المرصودة قريب من حجم الملف أو أكبر."}
             </>
           )}
         </div>
 
         <div className="grid grid-cols-3 gap-2 text-center">
-          <Stat label="طلبات صادرة" value={s.requests.toLocaleString("en-US")} />
-          <Stat label="طلبات تحمل بيانات" value={s.withBody.toLocaleString("en-US")} />
-          <Stat label="أكبر طلب" value={s.maxBytes > 0 ? formatBytes(s.maxBytes) : "—"} />
+          <Stat label="طلبات صادرة" value={summary.requests.toLocaleString("en-US")} />
+          <Stat label="طلبات تحمل بيانات" value={summary.withBody.toLocaleString("en-US")} />
+          <Stat label="أكبر طلب" value={summary.maxBytes > 0 ? formatBytes(summary.maxBytes) : "—"} />
         </div>
 
         <div className="mz-glass-inset max-h-52 overflow-auto rounded-xl">
@@ -87,18 +89,17 @@ export function PrivacyLedger({ children }: { children: ReactNode }) {
           ) : (
             <table className="w-full text-[11px]" dir="ltr">
               <tbody>
-                {recent.map((e) => (
-                  <tr key={e.id} className="border-b border-foreground/[0.08] last:border-0">
-                    <td className="px-2 py-1.5 font-mono text-muted-foreground">{e.method}</td>
+                {recent.map((entry) => (
+                  <tr key={entry.id} className="border-b border-foreground/[0.08] last:border-0">
+                    <td className="px-2 py-1.5 font-mono text-muted-foreground">{entry.method}</td>
                     <td className="max-w-[16rem] truncate px-2 py-1.5 font-mono">
-                      {e.host}
-                      {e.path}
+                      {entry.host}{entry.path}
                     </td>
                     <td className="px-2 py-1.5 text-right font-mono" dir="rtl">
-                      {e.bytes > 0 ? formatBytes(e.bytes) : e.bytes < 0 ? "؟" : "بلا جسم"}
+                      {entry.bytes > 0 ? formatBytes(entry.bytes) : entry.bytes < 0 ? "؟" : "بلا جسم"}
                     </td>
                     <td className="px-2 py-1.5 text-right text-muted-foreground" dir="rtl">
-                      {CATEGORY_LABEL[e.category]}
+                      {CATEGORY_LABEL[entry.category]}
                     </td>
                   </tr>
                 ))}
@@ -108,10 +109,7 @@ export function PrivacyLedger({ children }: { children: ReactNode }) {
         </div>
 
         <p className="text-xs leading-relaxed text-muted-foreground">
-          عند استخدام ميزات الذكاء الاصطناعي قد تُرسل بيانات مشتقة مثل السؤال وأسماء الأعمدة وعينة
-          من القيم ونتائج الاستعلامات إلى الخادم ومزوّد النموذج. قد لا تظهر بعض الاتصالات التي لا
-          تمر عبر fetch أو XMLHttpRequest أو sendBeacon، كما لا تظهر اتصالات الخادم إلى مزوّد النموذج. لا تستخدم بيانات حساسة قبل
-          مراجعة مسارات الإرسال وسياسة الخصوصية.
+          قد ترسل ميزات الذكاء الاصطناعي السؤال وأسماء الأعمدة وعينة محدودة من القيم أو نتائج الاستعلام إلى الخادم ومزوّد النموذج. لا يستخدم هذا السجل لفحص محتوى الطلبات؛ راجع سياسة الخصوصية قبل إرسال بيانات حساسة.
         </p>
       </DialogContent>
     </Dialog>

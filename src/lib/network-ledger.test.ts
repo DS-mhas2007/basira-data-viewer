@@ -1,8 +1,20 @@
 import { describe, expect, it } from "vitest";
-import { bodyBytes, classifyUrl, fileStayedLocal, summarize, type LedgerEntry } from "./network-ledger";
+import {
+  bodyBytes,
+  classifyUrl,
+  observedBodiesBelowFileSize,
+  summarize,
+  type LedgerEntry,
+} from "./network-ledger";
 
 const e = (bytes: number, category: LedgerEntry["category"] = "server"): LedgerEntry => ({
-  id: 1, at: 0, method: "POST", host: "x", path: "/", category, bytes,
+  id: 1,
+  at: 0,
+  method: "POST",
+  host: "x",
+  path: "/",
+  category,
+  bytes,
 });
 
 describe("network-ledger", () => {
@@ -26,13 +38,16 @@ describe("network-ledger", () => {
     expect(s.requests).toBe(4);
     expect(s.withBody).toBe(2);
     expect(s.maxBytes).toBe(1200);
+    expect(s.totalBytes).toBe(1500);
     expect(s.unknownSize).toBe(1);
     expect(s.byCategory.account).toBe(1);
   });
-  it("لا يجزم إلا بدليل", () => {
-    expect(fileStayedLocal(summarize([e(1200)]), 5_000_000)).toBe(true);
-    expect(fileStayedLocal(summarize([e(4_900_000)]), 5_000_000)).toBe(false);
-    expect(fileStayedLocal(summarize([e(10), e(-1)]), 5_000_000)).toBe(false);
-    expect(fileStayedLocal(summarize([]), 0)).toBe(false);
+  it("يستخدم مجموع الأجسام المرصودة ولا يدّعي إثباتاً شاملاً", () => {
+    expect(observedBodiesBelowFileSize(summarize([e(1200)]), 5_000_000)).toBe(true);
+    expect(observedBodiesBelowFileSize(summarize([e(2_500_000), e(2_500_000)]), 5_000_000)).toBe(false);
+    expect(observedBodiesBelowFileSize(summarize([e(4_500_001)]), 5_000_000)).toBe(false);
+    expect(observedBodiesBelowFileSize(summarize([e(10), e(-1)]), 5_000_000)).toBe(false);
+    expect(observedBodiesBelowFileSize(summarize([]), 0)).toBe(false);
+    expect(observedBodiesBelowFileSize(summarize([]), Number.POSITIVE_INFINITY)).toBe(false);
   });
 });
