@@ -502,3 +502,31 @@ describe("outer JOIN trees as inputs to later JOIN diagnostics", () => {
     expect(Number(full["joined_rows"])).toBe(5);
   });
 });
+
+describe("chart drill-down SQL on the real engine", () => {
+  it("filters simple, series and bucketed charts through the subquery wrapper", () => {
+    conn.query("CREATE TABLE drill_t(region VARCHAR, city VARCHAR, kind VARCHAR, day DATE, sales DOUBLE)");
+    conn.query(
+      "INSERT INTO drill_t VALUES ('N','a','x',DATE '2026-01-05',1),('N','a','y',DATE '2026-02-05',2),('N','b','x',DATE '2026-02-06',4),('S','c','x',DATE '2026-01-07',100)",
+    );
+    const info = {
+      table: "drill_t",
+      rowCount: 4,
+      schema: [
+        { name: "region", type: "VARCHAR" },
+        { name: "city", type: "VARCHAR" },
+        { name: "kind", type: "VARCHAR" },
+        { name: "day", type: "DATE" },
+        { name: "sales", type: "DOUBLE" },
+      ],
+    } as unknown as TableInfo;
+    const cfg = { ...defaultConfig(info), kind: "bar", x: "city", y: "sales", agg: "SUM", drill: [{ column: "region", value: "N" }] } as never;
+    const rows = q(buildSql(info, cfg));
+    expect(rows.map((r) => r["label"]).sort()).toEqual(["a", "b"]);
+    const stacked = q(buildSql(info, { ...(cfg as object), kind: "stacked", series: "kind" } as never));
+    expect(stacked.length).toBeGreaterThan(0);
+    expect(stacked.some((r) => r["label"] === "c")).toBe(false);
+    const timed = q(buildSql(info, { ...(cfg as object), kind: "line", x: "day", bucket: "month" } as never));
+    expect(timed.reduce((s, r) => s + Number(r["value"]), 0)).toBe(7);
+  });
+});

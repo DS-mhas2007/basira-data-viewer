@@ -143,6 +143,8 @@ export interface ChartConfig {
   series?: string | undefined;
   /** مقياس ثانٍ لرسم المركّب على محور ثانوي (يُجمَّع بنفس دالة التجميع). */
   y2?: string | undefined;
+  /** مسار التنقل التفصيلي: كل خطوة تصفّي الجدول بقيمة فئة نُقر عليها. */
+  drill?: DrillStep[] | undefined;
   /** تطبيع الأعمدة المكدسة إلى 100% لكل فئة. */
   stackPercent?: boolean | undefined;
   /** نمط خطوط الشبكة (الافتراضي: متقطع). */
@@ -550,7 +552,50 @@ export function defaultConfig(info: TableInfo, seedTitle?: string): ChartConfig 
 }
 
 /** يبني استعلام SQL آمن من الإعدادات (أسماء الأعمدة مقتبسة). */
+export interface DrillStep {
+  column: string;
+  value: string;
+}
+
+export const MAX_DRILL_DEPTH = 5;
+
+/** خطوات تنقل صالحة فقط: أعمدة موجودة وغير زمنية، بحد أقصى للعمق. */
+export function validDrill(info: TableInfo, cfg: ChartConfig): DrillStep[] {
+  return (cfg.drill ?? [])
+    .filter(
+      (step) =>
+        typeof step.value === "string" &&
+        info.schema.some((c) => c.name === step.column) &&
+        !isTemporalColumn(info, step.column),
+    )
+    .slice(0, MAX_DRILL_DEPTH);
+}
+
+/** العمود الفئوي التالي للتنقل، أو null إذا لا يوجد عمود جديد مناسب. */
+export function nextDrillColumn(info: TableInfo, cfg: ChartConfig): string | null {
+  const used = new Set([cfg.x, ...(cfg.drill ?? []).map((d) => d.column)]);
+  const next = info.schema.find(
+    (c) => !used.has(c.name) && !isNumericType(c.type) && !isTemporalColumn(info, c.name),
+  );
+  return next?.name ?? null;
+}
+
+/**
+ * يبني استعلام الرسم؛ عند وجود مسار تنقل يُصفَّى الجدول أولاً بقيم الفئات المنقورة.
+ * التصفية عبر استبدال مرجع الجدول باستعلام فرعي بنفس الاسم المستعار، فلا تحتاج بقية المنشئات تعديلاً.
+ */
 export function buildSql(info: TableInfo, cfg: ChartConfig): string {
+  const drill = validDrill(info, cfg);
+  if (drill.length === 0) return buildSqlBase(info, cfg);
+  const placeholder = quoteIdent("__chart_src__");
+  const where = drill
+    .map((d) => `CAST(${quoteIdent(d.column)} AS VARCHAR) = '${d.value.replace(/'/g, "''")}'`)
+    .join(" AND ");
+  const filtered = `(SELECT * FROM ${quoteIdent(info.table)} WHERE ${where}) AS ${placeholder}`;
+  return buildSqlBase({ ...info, table: "__chart_src__" }, cfg).split(placeholder).join(filtered);
+}
+
+function buildSqlBase(info: TableInfo, cfg: ChartConfig): string {
   const t = quoteIdent(info.table);
   const x = quoteIdent(cfg.x);
   const yExpr =

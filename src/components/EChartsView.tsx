@@ -28,6 +28,8 @@ interface EChartsViewProps {
   pdfExport?: boolean;
   /** نمط اللوحة الزجاجية: دونات/أعمدة بلا مفتاح داخلي (يُعرض بجانبها). */
   glassBare?: boolean;
+  /** نقر على فئة (عمود/شريحة/قمع...)؛ يُستخدم للتنقل التفصيلي. */
+  onPointClick?: ((name: string) => void) | undefined;
 }
 
 /**
@@ -42,7 +44,10 @@ export function EChartsView({
   label = "مخطط البيانات",
   pdfExport = false,
   glassBare = false,
+  onPointClick,
 }: EChartsViewProps) {
+  const clickRef = useRef(onPointClick);
+  clickRef.current = onPointClick;
   const hostRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<ECharts | null>(null);
   const resizeObserverRef = useRef<ResizeObserver | null>(null);
@@ -105,6 +110,12 @@ export function EChartsView({
           const dz = (instance.getOption() as { dataZoom?: { start?: number; end?: number }[] })
             .dataZoom?.[0];
           if (dz) setZoom({ start: dz.start ?? 0, end: dz.end ?? 100 });
+        });
+        instance.on?.("click", (e: unknown) => {
+          const ev = e as { componentType?: string; name?: unknown };
+          if (ev.componentType === "series" && typeof ev.name === "string" && ev.name) {
+            clickRef.current?.(ev.name);
+          }
         });
         setReady(true);
 

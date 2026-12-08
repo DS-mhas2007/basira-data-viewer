@@ -59,3 +59,11 @@ describe("chart trust", () => {
     expect(s.warnings).toEqual([]);
   });
 });
+
+describe("buildSourceStatsSql with drill-down", () => {
+  it("applies the same filter as the chart", () => {
+    const info = { table: "t", schema: [{ name: "region", type: "VARCHAR" }, { name: "city", type: "VARCHAR" }, { name: "v", type: "DOUBLE" }] };
+    const sql = buildSourceStatsSql(info, cfg({ x: "city", y: "v", drill: [{ column: "region", value: "S'x" }] }));
+    expect(sql).toContain(`WHERE CAST("region" AS VARCHAR) = 'S''x'`);
+  });
+});

@@ -64,6 +64,8 @@ import {
 import {
   AGGS,
   buildSql,
+  MAX_DRILL_DEPTH,
+  nextDrillColumn,
   CHART_KINDS,
   defaultConfig,
   normalizeChartRows,
@@ -156,6 +158,41 @@ export function ChartStudioModal({
   );
 
   const sql = useMemo(() => (tableInfo && cfg ? buildSql(tableInfo, cfg) : ""), [tableInfo, cfg]);
+
+  const drillNext = tableInfo && cfg ? nextDrillColumn(tableInfo, cfg) : null;
+  const canDrill =
+    !!tableInfo &&
+    !!cfg &&
+    !!drillNext &&
+    (cfg.drill?.length ?? 0) < MAX_DRILL_DEPTH &&
+    ["bar", "horizontalBar", "stacked", "pie", "funnel", "treemap"].includes(cfg.kind) &&
+    !cfg.bucket &&
+    !cfg.dateFormat;
+  const drillInto = useCallback(
+    (name: string) =>
+      setCfg((c) => {
+        if (!c || !tableInfo) return c;
+        const next = nextDrillColumn(tableInfo, c);
+        if (!next) return c;
+        return {
+          ...c,
+          drill: [...(c.drill ?? []), { column: c.x, value: name }],
+          x: next,
+          series: c.series === next ? undefined : c.series,
+        };
+      }),
+    [tableInfo],
+  );
+  const drillBack = useCallback(
+    (toDepth: number) =>
+      setCfg((c) => {
+        const path = c?.drill ?? [];
+        if (!c || toDepth >= path.length) return c;
+        const target = path[toDepth];
+        return { ...c, drill: path.slice(0, toDepth), x: target ? target.column : c.x };
+      }),
+    [],
+  );
 
   // إعادة الاستعلام فقط عند تغيّر البيانات/المحاور — تغييرات التنسيق فورية بلا استعلام.
   useEffect(() => {
@@ -479,10 +516,47 @@ export function ChartStudioModal({
                     لم تُسفر هذه الإعدادات عن نتائج — جرّب تغيير العمود أو المُرشِّح
                   </div>
                 ) : (
-                  <EChartsView config={cfg} points={data} label={cfg.title} />
+                  <EChartsView
+                    config={cfg}
+                    points={data}
+                    label={cfg.title}
+                    onPointClick={canDrill ? drillInto : undefined}
+                  />
                 )}
               </div>
             </div>
+            {cfg.drill && cfg.drill.length > 0 && (
+              <nav
+                aria-label="مسار التنقل التفصيلي"
+                className="flex flex-wrap items-center gap-1 text-xs"
+              >
+                <button
+                  type="button"
+                  className="rounded-md border border-white/10 bg-black/20 px-2 py-0.5 hover:text-foreground"
+                  onClick={() => drillBack(0)}
+                >
+                  الكل
+                </button>
+                {cfg.drill.map((step, i) => (
+                  <span key={`${step.column}:${step.value}`} className="flex items-center gap-1">
+                    <span aria-hidden>›</span>
+                    <button
+                      type="button"
+                      className="rounded-md border border-white/10 bg-black/20 px-2 py-0.5 hover:text-foreground"
+                      onClick={() => drillBack(i + 1 < (cfg.drill?.length ?? 0) ? i + 1 : i)}
+                      aria-label={`${step.column} = ${step.value}${i + 1 < (cfg.drill?.length ?? 0) ? " — العودة إلى هذه الخطوة" : " — الخطوة الحالية"}`}
+                    >
+                      {step.column}: {step.value}
+                    </button>
+                  </span>
+                ))}
+              </nav>
+            )}
+            {canDrill && (
+              <p className="text-[11px] text-muted-foreground">
+                انقر على فئة في الرسم للتعمق فيها حسب «{drillNext}».
+              </p>
+            )}
             {kindNotice && (
               <p
                 role="status"

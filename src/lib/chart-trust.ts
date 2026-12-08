@@ -1,4 +1,4 @@
-import { isTemporalColumn, type ChartConfig } from "@/lib/chart-studio";
+import { isTemporalColumn, validDrill, type ChartConfig } from "@/lib/chart-studio";
 import { quoteIdent, type TableInfo } from "@/lib/duckdb-service";
 import { isNumericType } from "@/lib/profile";
 
@@ -10,11 +10,21 @@ export interface SourceStats {
   categories: number;
 }
 
-export function buildSourceStatsSql(info: Pick<TableInfo, "table">, cfg: ChartConfig): string {
+export function buildSourceStatsSql(
+  info: Pick<TableInfo, "table"> & Partial<Pick<TableInfo, "schema">>,
+  cfg: ChartConfig,
+): string {
+  // نفس تصفية التنقل التفصيلي المستخدمة في الرسم، حتى لا تُحسب الإحصاءات على الجدول كله.
+  const drill = info.schema ? validDrill({ ...info, schema: info.schema } as TableInfo, cfg) : [];
+  const where = drill.length
+    ? ` WHERE ${drill
+        .map((d) => `CAST(${quoteIdent(d.column)} AS VARCHAR) = '${d.value.replace(/'/g, "''")}'`)
+        .join(" AND ")}`
+    : "";
   const t = quoteIdent(info.table);
   const x = quoteIdent(cfg.x);
   const y = quoteIdent(cfg.y);
-  return `SELECT count(*)::DOUBLE AS total, count(${x})::DOUBLE AS x_filled, count(${y})::DOUBLE AS y_filled, count(DISTINCT ${x})::DOUBLE AS categories FROM ${t}`;
+  return `SELECT count(*)::DOUBLE AS total, count(${x})::DOUBLE AS x_filled, count(${y})::DOUBLE AS y_filled, count(DISTINCT ${x})::DOUBLE AS categories FROM ${t}${where}`;
 }
 
 export function parseSourceStats(row: Record<string, unknown> | undefined): SourceStats | null {
