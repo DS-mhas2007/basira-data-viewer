@@ -79,3 +79,32 @@ describe("applyPresetToBoard", () => {
     expect(out.map((w) => w.config.title)).toEqual(["a", "b"]);
   });
 });
+
+import { importPresets, serializePresets } from "@/lib/chart-presets";
+
+describe("export/import presets", () => {
+  const p = (name: string, palette = "emerald") => ({ id: name, name, style: { palette } }) as never;
+  it("round-trips and replaces same-name presets", () => {
+    const file = serializePresets([p("A", "sunset"), p("B")]);
+    const r = importPresets(file, [p("A", "emerald")]);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.replaced).toBe(1);
+      expect(r.added).toBe(1);
+      expect(r.presets.map((x) => x.name)).toEqual(["A", "B"]);
+    }
+  });
+  it("rejects wrong or broken files", () => {
+    expect(importPresets("not json", []).ok).toBe(false);
+    expect(importPresets(JSON.stringify({ kind: "other", presets: [] }), []).ok).toBe(false);
+  });
+  it("drops invalid entries and respects the cap", () => {
+    const many = Array.from({ length: MAX_PRESETS + 3 }, (_, i) => p(`n${i}`));
+    const r = importPresets(serializePresets(many.concat([{ id: "x", name: "bad", style: { evil: 1 } } as never])), []);
+    expect(r.ok).toBe(true);
+    if (r.ok) {
+      expect(r.presets).toHaveLength(MAX_PRESETS);
+      expect(r.skipped).toBeGreaterThan(0);
+    }
+  });
+});

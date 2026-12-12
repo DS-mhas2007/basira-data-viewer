@@ -41,6 +41,8 @@ import { isNumericType } from "@/lib/profile";
 import {
   applyPreset,
   deletePreset,
+  importPresets,
+  serializePresets,
   loadPresets,
   savePreset,
   type ChartPreset,
@@ -239,6 +241,7 @@ export function ChartStudioModal({
   const [pngScale, setPngScale] = useState<number>(3);
   const [transparent, setTransparent] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  const presetFileRef = useRef<HTMLInputElement>(null);
   const [sourceStats, setSourceStats] = useState<SourceStats | null>(null);
   const statsKey = tableInfo && cfg ? `${tableInfo.table}|${cfg.x}|${cfg.y}` : "";
   useEffect(() => {
@@ -897,6 +900,46 @@ export function ChartStudioModal({
                           >
                             حفظ
                           </Button>
+                        </div>
+                        <div className="flex flex-wrap gap-1">
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs"
+                            disabled={presets.length === 0}
+                            onClick={() => {
+                              saveBlob(serializePresets(presets), "application/json", "presets.json");
+                              toast.success("حُفظ ملف القوالب (تنسيق فقط، بدون بيانات)");
+                            }}
+                          >
+                            تصدير القوالب
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            className="h-7 text-xs"
+                            onClick={() => presetFileRef.current?.click()}
+                          >
+                            استيراد قوالب
+                          </Button>
+                          <input
+                            ref={presetFileRef}
+                            type="file"
+                            accept="application/json,.json"
+                            className="hidden"
+                            onChange={async (e) => {
+                              const file = e.target.files?.[0];
+                              e.target.value = "";
+                              if (!file) return;
+                              if (file.size > 200_000) return void toast.error("الملف كبير على أن يكون ملف قوالب");
+                              const r = importPresets(await file.text(), presets);
+                              if (!r.ok) return void toast.error(r.error);
+                              setPresets(r.presets);
+                              toast.success(
+                                `أُضيف ${r.added} واستُبدل ${r.replaced}${r.skipped ? ` وتخطّي ${r.skipped}` : ""}`,
+                              );
+                            }}
+                          />
                         </div>
                         {undoCfg && (
                           <Button

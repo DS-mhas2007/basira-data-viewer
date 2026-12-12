@@ -125,3 +125,51 @@ export function deletePreset(id: string, existing = loadPresets()): ChartPreset[
   persist(next);
   return next;
 }
+
+const PRESETS_FILE_KIND = "mizyai-chart-presets";
+
+/** ملف نقل القوالب بين الأجهزة: تنسيق فقط، بلا أعمدة ولا بيانات. */
+export function serializePresets(presets: ChartPreset[]): string {
+  return JSON.stringify({ kind: PRESETS_FILE_KIND, version: 1, presets }, null, 2);
+}
+
+export type ImportPresetsResult =
+  | { ok: true; presets: ChartPreset[]; added: number; replaced: number; skipped: number }
+  | { ok: false; error: string };
+
+/**
+ * يدمج قوالب من ملف: نفس الاسم يستبدل القائم، والجديد يُضاف حتى الحد الأقصى.
+ * كل قالب يمر على المُدقّق نفسه المستخدم عند القراءة من التخزين (قائمة بيضاء للحقول).
+ */
+export function importPresets(raw: string, existing: ChartPreset[]): ImportPresetsResult {
+  let parsedFile: unknown;
+  try {
+    parsedFile = JSON.parse(raw);
+  } catch {
+    return { ok: false, error: "الملف ليس JSON صالحاً." };
+  }
+  const file = parsedFile as { kind?: unknown; presets?: unknown };
+  if (file?.kind !== PRESETS_FILE_KIND || !Array.isArray(file.presets)) {
+    return { ok: false, error: "هذا ليس ملف قوالب MIZYAi." };
+  }
+  const incoming = parsePresets(JSON.stringify(file.presets));
+  const skippedInvalid = file.presets.length - incoming.length;
+  const next = [...existing];
+  let added = 0;
+  let replaced = 0;
+  let skipped = Math.max(0, skippedInvalid);
+  for (const preset of incoming) {
+    const idx = next.findIndex((p) => p.name === preset.name);
+    if (idx >= 0) {
+      next[idx] = { ...preset, id: next[idx]!.id };
+      replaced++;
+    } else if (next.length < MAX_PRESETS) {
+      next.push({ ...preset, id: crypto.randomUUID() });
+      added++;
+    } else {
+      skipped++;
+    }
+  }
+  if (!persist(next)) return { ok: false, error: "تعذّر الحفظ (التخزين المحلي غير متاح)." };
+  return { ok: true, presets: next, added, replaced, skipped };
+}
