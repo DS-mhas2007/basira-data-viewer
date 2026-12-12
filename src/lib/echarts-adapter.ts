@@ -244,6 +244,27 @@ export function buildEChartsOption(requested: ChartConfig, points: ChartPoint[])
               value: point.value,
               itemStyle: { color: colors[index % colors.length] },
             })),
+        // عند وجود مستويين نُظهر اسم الفئة الأب في شريط علوي، وإلا لا يعرف القارئ إلى أي فئة تنتمي المستطيلات.
+        ...(hasSeries
+          ? {
+              upperLabel: {
+                show: true,
+                height: 24,
+                color: "#0B1220",
+                backgroundColor: "rgba(238,242,247,0.92)",
+                borderRadius: 4,
+                padding: [2, 8],
+                fontWeight: "bold",
+                formatter: (params: { name?: unknown }) => String(params.name ?? "—"),
+              },
+              levels: [
+                // الجذر (اسم السلسلة نفسها) لا يحتاج شريطاً علوياً.
+                { upperLabel: { show: false }, itemStyle: { borderWidth: 0, gapWidth: 3 } },
+                { itemStyle: { borderColor: "#0D1F3C", borderWidth: 3, gapWidth: 3 } },
+                { itemStyle: { borderColor: "#0D1F3C", borderWidth: 1, gapWidth: 1 } },
+              ],
+            }
+          : {}),
         label: {
           show: true,
           formatter: (params: { name?: unknown; value?: unknown }) =>
